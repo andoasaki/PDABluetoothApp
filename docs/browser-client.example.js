@@ -137,8 +137,205 @@ export async function saveDeviceToDb(device) {
 }
 
 /**
+ * 機器への接続を維持します（メモリ上のみ。ブリッジ側に設定は保存されません）。
+ * 既に接続済みの場合はそのまま成功を返します。
+ *
+ * @param {Object} device DBから取得した機器設定 {address, transport, serviceUuid?, writeUuid?, notifyUuid?}
+ * @returns {Promise<Object>} {connected, address, transport, state, connectedAt}
+ */
+export async function connectDevice(device) {
+  const jobId = await startJob('/devices/connect', {
+    address: device.address,
+    transport: device.transport,
+    serviceUuid: device.serviceUuid,
+    writeUuid: device.writeUuid,
+    notifyUuid: device.notifyUuid,
+  });
+  const job = await waitJob(jobId);
+  return job.result;
+}
+
+/**
+ * 維持中の接続を切断します。接続が無くても成功として返ります。
+ *
+ * @param {string} address
+ * @returns {Promise<Object>}
+ */
+export async function disconnectDevice(address) {
+  const jobId = await startJob('/devices/disconnect', {address});
+  const job = await waitJob(jobId);
+  return job.result;
+}
+
+/**
+ * 維持中セッションの一覧と状態（connected / lost）を取得します。
+ * 予期しない切断は lost として残るため、状態ポーリングで検知できます
+ * （gattserverdisconnected 相当）。
+ *
+ * @returns {Promise<Array<Object>>}
+ */
+export async function listConnectedSessions() {
+  const res = await fetch(`${BRIDGE_BASE}/devices/connected`);
+  const body = await res.json();
+  if (!res.ok) {
+    throw bridgeError(body, 'セッション一覧の取得に失敗しました');
+  }
+  return body.sessions || [];
+}
+
+/**
+ * セッション状態をポーリングし、予期しない切断（lost）を一度だけ通知します。
+ *
+ * @param {string} address
+ * @param {Object} [options]
+ * @param {number} [options.intervalMs] ポーリング間隔（既定1000）
+ * @param {(session: Object) => void} [options.onLost]
+ * @returns {() => void} 監視停止関数
+ */
+export function watchSessionState(address, options = {}) {
+  const intervalMs = options.intervalMs != null ? options.intervalMs : 1000;
+  const onLost = options.onLost;
+  const target = String(address).toUpperCase();
+  let stopped = false;
+  let wasConnected = false;
+  let notified = false;
+
+  const notifyLost = session => {
+    if (notified || stopped) {
+      return;
+    }
+    notified = true;
+    if (onLost) {
+      onLost(session);
+    }
+  };
+
+  (async () => {
+    while (!stopped) {
+      try {
+        const sessions = await listConnectedSessions();
+        const session = sessions.find(
+          s => String(s.address).toUpperCase() === target,
+        );
+        if (session && session.state === 'connected') {
+          wasConnected = true;
+        } else if (session && session.state === 'lost') {
+          notifyLost(session);
+          break;
+        } else if (!session && wasConnected) {
+          // 一覧から消えた場合も切断として扱います
+          notifyLost({address: target, state: 'lost', reason: 'session removed'});
+          break;
+        }
+      } catch (_) {
+        // ポーリング失敗時は次回に委ねます
+      }
+      await sleep(intervalMs);
+    }
+  })();
+
+  return () => {
+    stopped = true;
+  };
+}
+
+/**
+ * 計量器の接続を維持したまま、通知データをポーリングで受け続けるリーダーです。
+ * WebBluetooth版の characteristicvaluechanged + gattserverdisconnected を
+ * ポーリングで再現したものです。
+ *
+ * 使い方:
+ *   const reader = startScaleReader(scaleDevice, {
+ *     onLine: text => { /* 重量データの解析 *\/ },
+ *     onLost: session => { /* 再接続ボタンの表示など *\/ },
+ *   });
+ *   // 終了するとき:
+ *   await reader.stop(); // ポーリング停止 + disconnectDevice()
+ *
+ * @param {Object} device DBから取得した機器設定（事前に connectDevice 済みであること）
+ * @param {Object} [options]
+ * @param {Uint8Array} [options.query] 問い合わせコマンド（必要な機種のみ）
+ * @param {number} [options.readWaitMs] 1回の読み取り待ち時間（既定3000）
+ * @param {number} [options.idleMs] 無受信で打ち切る時間（既定300）
+ * @param {(text: string) => void} [options.onData] 受信チャンクごとのコールバック
+ * @param {(line: string) => void} [options.onLine] 改行単位のコールバック
+ * @param {(info: Object) => void} [options.onLost] 予期しない切断時のコールバック
+ * @returns {{stop: () => Promise<void>, done: Promise<void>}}
+ */
+export function startScaleReader(device, options = {}) {
+  let stopped = false;
+  let lostNotified = false;
+  let textBuffer = '';
+
+  const notifyLost = info => {
+    if (lostNotified || stopped) {
+      return;
+    }
+    lostNotified = true;
+    if (options.onLost) {
+      options.onLost(info);
+    }
+  };
+
+  const stopWatching = watchSessionState(device.address, {
+    intervalMs: 1000,
+    onLost: session => notifyLost(session),
+  });
+
+  const done = (async () => {
+    while (!stopped) {
+      try {
+        const result = await readScale(device, {
+          query: options.query,
+          timeoutMs: options.readWaitMs != null ? options.readWaitMs : 3000,
+          idleMs: options.idleMs != null ? options.idleMs : 300,
+        });
+        if (result && result.text) {
+          textBuffer += result.text;
+          if (options.onData) {
+            options.onData(result.text);
+          }
+          let newlineIndex = textBuffer.indexOf('\n');
+          while (newlineIndex >= 0) {
+            const line = textBuffer.slice(0, newlineIndex).trim();
+            textBuffer = textBuffer.slice(newlineIndex + 1);
+            if (line && options.onLine) {
+              options.onLine(line);
+            }
+            newlineIndex = textBuffer.indexOf('\n');
+          }
+        }
+      } catch (e) {
+        if (!stopped) {
+          notifyLost({
+            address: device.address,
+            state: 'lost',
+            reason: e && e.message ? e.message : String(e),
+          });
+        }
+        break;
+      }
+      if (!stopped) {
+        await sleep(50);
+      }
+    }
+  })();
+
+  return {
+    done,
+    stop: async () => {
+      stopped = true;
+      stopWatching();
+      await disconnectDevice(device.address).catch(() => {});
+      await done.catch(() => {});
+    },
+  };
+}
+
+/**
  * 印刷コマンド（バイナリ）をそのまま送信します。
- * 接続・送信・切断はブリッジ側で行います。
+ * connectDevice() で接続維持中の場合はそのセッションを使い、
+ * 接続が無い場合は都度接続・都度切断で送信します。
  *
  * @param {Object} device DBから取得した機器設定 {address, transport, serviceUuid?, writeUuid?, notifyUuid?}
  * @param {Uint8Array} bytes Webアプリ側で組み立てた印刷コマンド
@@ -150,7 +347,9 @@ export async function printLabel(device, bytes) {
 }
 
 /**
- * 計量器から1回分のデータを読取ります。
+ * 計量器からデータを読取ります。
+ * connectDevice() で維持中の場合は「前回取得以降の新しいデータだけ」を返し、
+ * 接続が無い場合は都度接続して1回分を読んで切断します。
  *
  * @param {Object} device DBから取得した機器設定 {address, transport, serviceUuid?, writeUuid?, notifyUuid?}
  * @param {Object} [options]

@@ -53,15 +53,22 @@ cd android && ./gradlew assembleRelease
 | `POST /devices/scan` `{timeoutMs?}` | スキャン開始 → `{jobId}` を返却 |
 | `POST /devices/inspect` `{address}` | BLEのGATTプロファイル（サービス／特性UUID一覧）を返却。保存しません |
 | `POST /devices/pair` `{address}` | SPPペアリング開始 → `{jobId}` |
+| `POST /devices/connect` `{address, transport, serviceUuid?, writeUuid?, notifyUuid?}` | 接続を維持（セッションはメモリ上のみ）→ `{jobId}` |
+| `POST /devices/disconnect` `{address}` | 維持中の接続を切断 → `{jobId}` |
+| `GET /devices/connected` | 維持中セッション一覧。予期しない切断は `state: "lost"` として残ります |
 | `POST /print` | 印刷。`application/octet-stream` の生データ、またはJSON `{address, transport, serviceUuid?, writeUuid?, notifyUuid?, dataBase64}` |
 | `POST /scale/read` | 計量器から1回読取。JSON `{address, transport, serviceUuid?, writeUuid?, notifyUuid?, queryBase64?, timeoutMs?, idleMs?}` または octet-stream の問い合わせデータ（クエリパラメータで機器設定を指定） |
 | `GET /jobs/{id}` | ジョブ結果 `{status: running\|done\|error, result?, error?}` |
 | `POST /shutdown` | サービス停止 |
 
-- スキャン／inspect／ペアリング／印刷／読み取りは時間がかかるためジョブ方式です。`POST` が `{jobId}` を返し、`GET /jobs/{id}` をポーリングして結果を待ちます
+- スキャン／inspect／ペアリング／接続・切断／印刷／読み取りは時間がかかるためジョブ方式です。`POST` が `{jobId}` を返し、`GET /jobs/{id}` をポーリングして結果を待ちます
+- 接続維持（`POST /devices/connect`）を行うと、以後はセッションを使い回します。接続が無い場合は従来どおり都度接続・都度切断です
+- 維持中の読み取りは「前回取得以降の新しいデータだけ」を返します（ポーリングで `characteristicvaluechanged` 相当を再現する想定）
+- 予期しない切断は `GET /devices/connected` で `state: "lost"` として検知できます（`gattserverdisconnected` 相当）。自動再接続はしません
+- 維持中セッションがある機器への `inspect` は、明示的な切断を促すエラーになります
 - `address` と `transport`（`"spp"` / `"ble"`）は毎回必須です。BLEの場合は `writeUuid` も必須です（`POST /devices/inspect` で特定した値をWeb側DBで保持します）
 - BLEのUUIDはブリッジ側で推定しません。inspect結果からWeb側で選択してDBに保存してください
-- エラーは `{error: {stage, message}}`。stage は `permission` / `scan` / `connect` / `discover` / `send` / `receive` / `pair` / `validation`
+- エラーは `{error: {stage, message}}`。stage は `permission` / `scan` / `connect` / `discover` / `send` / `receive` / `pair` / `validation` / `disconnected`（維持セッションがLOSTの場合）
 
 ブラウザ側で使うヘルパーの例を [`docs/browser-client.example.js`](docs/browser-client.example.js) に置いています。
 前提として「HTTPSページ → localhostへのfetchが通ること」を想定し、CORSと
@@ -125,6 +132,7 @@ android/.../bridge/
   JobManager.java                  直列ジョブ実行と結果保持
   BluetoothCore.java               スキャン／ペアリング／検証、BLE検査の入口
   BleInspector.java                BLE GATTプロファイルの列挙（保存なし）
+  SessionManager.java              維持接続セッション（メモリ上のみ、LOST状態保持）
   SppTransport.java / BleTransport.java / Transport.java
   LaunchActivity.java              pdabridge://start 用の透明Activity
   BridgeModule.java / BridgePackage.java   RN向けモジュール

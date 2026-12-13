@@ -28,6 +28,7 @@ public class JobManager {
 
     private final Context context;
     private final BluetoothCore core;
+    private final SessionManager sessions = new SessionManager();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ConcurrentHashMap<String, Job> jobs = new ConcurrentHashMap<>();
     private final AtomicBoolean busy = new AtomicBoolean(false);
@@ -92,6 +93,110 @@ public class JobManager {
         return job != null ? job.toJson() : null;
     }
 
+    public SessionManager getSessions() {
+        return sessions;
+    }
+
+    public JSONArray listConnectedSessionsJson() {
+        return sessions.listJson();
+    }
+
+    public int getActiveSessionCount() {
+        return sessions.countConnected();
+    }
+
+    // ------------------------------------------------------------------ connect / disconnect
+
+    public String submitConnect(JSONObject entry) {
+        Job job = newJob("connect");
+        executor.execute(
+                () -> {
+                    busy.set(true);
+                    SessionManager.Session session = null;
+                    try {
+                        String address =
+                                BluetoothCore.normalizeAddress(entry.optString("address", ""));
+                        SessionManager.Session existing = sessions.get(address);
+                        if (existing != null && existing.isUsable()) {
+                            if (existing.transportName.equals(
+                                    entry.optString("transport", ""))) {
+                                JSONObject result = new JSONObject();
+                                result.put("connected", true);
+                                result.put("alreadyConnected", true);
+                                result.put("address", address);
+                                result.put("transport", existing.transportName);
+                                result.put("state", existing.state);
+                                result.put("connectedAt", existing.connectedAt);
+                                finish(job, result);
+                                return;
+                            }
+                            sessions.removeAndClose(address);
+                        } else if (existing != null) {
+                            sessions.removeAndClose(address);
+                        }
+
+                        Transport transport = core.createTransport(entry);
+                        session = new SessionManager.Session(address, transport);
+                        sessions.put(session);
+                        final String sessionAddress = address;
+                        transport.setDisconnectListener(
+                                reason -> sessions.markLost(sessionAddress, reason));
+                        transport.connect();
+                        session.connectedAt = System.currentTimeMillis();
+                        synchronized (session) {
+                            session.state = SessionManager.STATE_CONNECTED;
+                        }
+
+                        JSONObject result = new JSONObject();
+                        result.put("connected", true);
+                        result.put("alreadyConnected", false);
+                        result.put("address", address);
+                        result.put("transport", transport.getName());
+                        result.put("state", SessionManager.STATE_CONNECTED);
+                        result.put("connectedAt", session.connectedAt);
+                        finish(job, result);
+                    } catch (BtException e) {
+                        if (session != null) {
+                            sessions.removeIfSame(session);
+                        }
+                        fail(job, e);
+                    } catch (Exception e) {
+                        if (session != null) {
+                            sessions.removeIfSame(session);
+                        }
+                        fail(job, new BtException("connect", String.valueOf(e.getMessage()), e));
+                    } finally {
+                        busy.set(false);
+                    }
+                });
+        return job.id;
+    }
+
+    public String submitDisconnect(String address) {
+        Job job = newJob("disconnect");
+        executor.execute(
+                () -> {
+                    busy.set(true);
+                    try {
+                        String normalized = BluetoothCore.normalizeAddress(address);
+                        SessionManager.Session removed = sessions.removeAndClose(normalized);
+                        JSONObject result = new JSONObject();
+                        result.put("disconnected", true);
+                        result.put("address", normalized);
+                        result.put("wasPresent", removed != null);
+                        if (removed != null) {
+                            result.put("stateBefore", removed.state);
+                        }
+                        finish(job, result);
+                    } catch (Exception e) {
+                        fail(job, new BtException("connect", String.valueOf(e.getMessage()), e));
+                    } finally {
+                        busy.set(false);
+                    }
+                });
+        return job.id;
+    }
+
     // ------------------------------------------------------------------ scan
 
     public String submitScan(long timeoutMs) {
@@ -124,21 +229,29 @@ public class JobManager {
                 () -> {
                     busy.set(true);
                     Transport transport = null;
+                    boolean persistent = false;
                     try {
-                        transport = core.createTransport(entry);
-                        transport.connect();
+                        SessionManager.Session session = requireUsableSession(entry);
+                        if (session != null) {
+                            transport = session.transport;
+                            persistent = true;
+                        } else {
+                            transport = core.createTransport(entry);
+                            transport.connect();
+                        }
                         transport.write(payload);
                         JSONObject result = new JSONObject();
                         result.put("address", entry.optString("address"));
                         result.put("transport", transport.getName());
                         result.put("bytesSent", payload.length);
+                        result.put("persistent", persistent);
                         finish(job, result);
                     } catch (BtException e) {
                         fail(job, e);
                     } catch (Exception e) {
                         fail(job, new BtException("connect", String.valueOf(e.getMessage()), e));
                     } finally {
-                        if (transport != null) {
+                        if (transport != null && !persistent) {
                             transport.close();
                         }
                         busy.set(false);
@@ -156,32 +269,83 @@ public class JobManager {
                 () -> {
                     busy.set(true);
                     Transport transport = null;
+                    boolean persistent = false;
                     try {
-                        transport = core.createTransport(entry);
-                        transport.connect();
-                        if (query != null && query.length > 0) {
-                            transport.write(query);
+                        SessionManager.Session session = requireUsableSession(entry);
+                        byte[] data;
+                        if (session != null) {
+                            transport = session.transport;
+                            persistent = true;
+                            if (query != null && query.length > 0) {
+                                transport.write(query);
+                            }
+                            // 維持中は「前回取得以降の新しいデータだけ」を返します
+                            data = transport.readUntilIdle(timeoutMs, idleMs, false);
+                        } else {
+                            transport = core.createTransport(entry);
+                            transport.connect();
+                            if (query != null && query.length > 0) {
+                                transport.write(query);
+                            }
+                            data = transport.readUntilIdle(timeoutMs, idleMs);
                         }
-                        byte[] data = transport.readUntilIdle(timeoutMs, idleMs);
                         JSONObject result = new JSONObject();
                         result.put("address", entry.optString("address"));
                         result.put("transport", transport.getName());
                         result.put("bytes", data.length);
                         result.put("dataBase64", Base64.encodeToString(data, Base64.NO_WRAP));
                         result.put("text", new String(data, StandardCharsets.UTF_8));
+                        result.put("persistent", persistent);
                         finish(job, result);
                     } catch (BtException e) {
                         fail(job, e);
                     } catch (Exception e) {
                         fail(job, new BtException("receive", String.valueOf(e.getMessage()), e));
                     } finally {
-                        if (transport != null) {
+                        if (transport != null && !persistent) {
                             transport.close();
                         }
                         busy.set(false);
                     }
                 });
         return job.id;
+    }
+
+    /**
+     * アドレスのセッションがあれば返し、LOST状態なら disconnected エラーを投げます。
+     * セッションが無ければ null（都度接続になります）。
+     */
+    private SessionManager.Session requireUsableSession(JSONObject entry) throws BtException {
+        String address = BluetoothCore.normalizeAddress(entry.optString("address", ""));
+        SessionManager.Session session = sessions.get(address);
+        if (session == null) {
+            return null;
+        }
+        if (!session.isUsable()) {
+            String reason = session.disconnectReason;
+            throw new BtException(
+                    "disconnected",
+                    "Session for "
+                            + address
+                            + " is "
+                            + session.state
+                            + (reason != null ? " (" + reason + ")" : "")
+                            + ". Reconnect with POST /devices/connect.");
+        }
+        String requestedTransport = entry.optString("transport", "");
+        if (!requestedTransport.isEmpty()
+                && !requestedTransport.equals(session.transportName)) {
+            throw new BtException(
+                    "validation",
+                    "Active session for "
+                            + address
+                            + " uses transport "
+                            + session.transportName
+                            + " but request transport is "
+                            + requestedTransport
+                            + ". Disconnect the session first.");
+        }
+        return session;
     }
 
     // ------------------------------------------------------------------ inspect
@@ -192,6 +356,18 @@ public class JobManager {
                 () -> {
                     busy.set(true);
                     try {
+                        SessionManager.Session existing = sessions.get(address);
+                        if (existing != null) {
+                            if (SessionManager.STATE_LOST.equals(existing.state)) {
+                                sessions.removeAndClose(address);
+                            } else {
+                                throw new BtException(
+                                        "validation",
+                                        "A session is active for "
+                                                + address
+                                                + ". Disconnect it before inspect.");
+                            }
+                        }
                         JSONObject profile = core.inspectBleProfile(address);
                         finish(job, profile);
                     } catch (BtException e) {
@@ -259,6 +435,7 @@ public class JobManager {
     }
 
     public void shutdown() {
+        sessions.closeAll();
         executor.shutdownNow();
         jobs.clear();
     }

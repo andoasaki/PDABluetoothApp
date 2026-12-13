@@ -56,6 +56,10 @@ public class BridgeService extends Service {
         return server != null ? server.getPort() : DEFAULT_PORT;
     }
 
+    public JobManager getJobManager() {
+        return jobManager;
+    }
+
     public static void start(Context context) {
         Intent intent = new Intent(context, BridgeService.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

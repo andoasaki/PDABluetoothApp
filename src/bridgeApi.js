@@ -12,6 +12,7 @@ import {NativeModules, PermissionsAndroid, Platform} from 'react-native';
  * @property {boolean} serviceRunning サービス起動中かどうか
  * @property {number} port localhost HTTPサーバーのポート
  * @property {boolean} bluetoothEnabled BluetoothがONかどうか
+ * @property {number} [activeSessions] 維持中の接続セッション数
  * @property {boolean} hasScanPermission BLUETOOTH_SCAN権限
  * @property {boolean} hasConnectPermission BLUETOOTH_CONNECT権限
  * @property {boolean} hasNotificationPermission POST_NOTIFICATIONS権限

@@ -77,6 +77,9 @@ public class BleTransport extends Transport {
                 }
                 if (!closed) {
                     BridgeLog.add("BLE disconnected status=" + status + " " + address);
+                    // gattserverdisconnected 相当の通知
+                    notifyUnexpectedDisconnect(
+                            "BLE disconnected status=" + status + " to " + address);
                 }
             }
         }
@@ -390,6 +393,10 @@ public class BleTransport extends Transport {
                     }
                 }
                 if (!queued) {
+                    if (!closed) {
+                        notifyUnexpectedDisconnect(
+                                "BLE write queue failed to " + address + " at offset " + offset);
+                    }
                     throw new BtException(
                             "send", "BLE writeCharacteristic queue failed at offset " + offset);
                 }
@@ -403,6 +410,10 @@ public class BleTransport extends Transport {
                         throw new BtException("send", "BLE write interrupted", e);
                     }
                     if (!completed) {
+                        if (!closed) {
+                            notifyUnexpectedDisconnect(
+                                    "BLE write timeout to " + address + " at offset " + offset);
+                        }
                         throw new BtException(
                                 "send", "BLE write timeout at offset " + offset);
                     }
@@ -417,7 +428,13 @@ public class BleTransport extends Transport {
     }
 
     @Override
+    public boolean isConnected() {
+        return connected && gatt != null && !closed;
+    }
+
+    @Override
     public void close() {
+        markIntentionallyClosing();
         closed = true;
         if (gatt != null) {
             try {

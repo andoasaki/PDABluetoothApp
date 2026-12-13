@@ -40,6 +40,12 @@ public class BridgeModule extends ReactContextBaseJavaModule {
         status.putInt("port", BridgeService.DEFAULT_PORT);
         status.putBoolean("bluetoothPresent", core.isAdapterPresent());
         status.putBoolean("bluetoothEnabled", core.isBluetoothEnabled());
+        BridgeService service = BridgeService.getInstance();
+        status.putInt(
+                "activeSessions",
+                service != null && service.getJobManager() != null
+                        ? service.getJobManager().getActiveSessionCount()
+                        : 0);
         status.putBoolean(
                 "hasScanPermission", BluetoothPermissions.hasScan(context));
         status.putBoolean(

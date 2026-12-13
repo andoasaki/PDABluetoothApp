@@ -134,6 +134,9 @@ export default function App() {
           <>
             <Text>サービス: {status.serviceRunning ? '起動中' : '停止中'}</Text>
             <Text>localhost ポート: {status.port}</Text>
+            {typeof status.activeSessions === 'number' ? (
+              <Text>維持中の接続: {status.activeSessions}件</Text>
+            ) : null}
             <Text>
               Bluetooth: {status.bluetoothEnabled ? 'ON' : 'OFF（端末設定からONにしてください）'}
             </Text>

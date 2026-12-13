@@ -94,6 +94,11 @@ public class SppTransport extends Transport {
                         while (!closed) {
                             int n = input.read(chunk);
                             if (n < 0) {
+                                if (!closed) {
+                                    markReaderFailed("SPP connection closed by peer");
+                                    notifyUnexpectedDisconnect(
+                                            "SPP connection closed by peer to " + address);
+                                }
                                 break;
                             }
                             if (n > 0) {
@@ -103,6 +108,8 @@ public class SppTransport extends Transport {
                     } catch (IOException e) {
                         if (!closed) {
                             markReaderFailed(e.getMessage());
+                            notifyUnexpectedDisconnect(
+                                    "SPP read failed to " + address + ": " + e.getMessage());
                         }
                     }
                 },
@@ -121,12 +128,23 @@ public class SppTransport extends Transport {
             out.write(data);
             out.flush();
         } catch (IOException e) {
+            if (!closed) {
+                markReaderFailed(e.getMessage());
+                notifyUnexpectedDisconnect(
+                        "SPP write failed to " + address + ": " + e.getMessage());
+            }
             throw new BtException("send", "SPP write failed: " + e.getMessage(), e);
         }
     }
 
     @Override
+    public boolean isConnected() {
+        return !closed && socket != null && socket.isConnected();
+    }
+
+    @Override
     public void close() {
+        markIntentionallyClosing();
         closed = true;
         if (socket != null) {
             try {

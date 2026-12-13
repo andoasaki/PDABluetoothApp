@@ -30,6 +30,9 @@ import fi.iki.elonen.NanoHTTPD;
  *   POST /devices/scan      -> {jobId}   (GET /jobs/{id} で結果待ち)
  *   POST /devices/inspect   -> {jobId}   (BLEのGATTプロファイルを返却。保存しません)
  *   POST /devices/pair      -> {jobId}
+ *   POST /devices/connect   -> {jobId}   (接続を維持。セッションはメモリ上のみ)
+ *   POST /devices/disconnect -> {jobId}
+ *   GET  /devices/connected            (維持中セッションとLOST状態を返却)
  *   POST /print             -> {jobId}   (octet-stream または JSON {dataBase64})
  *   POST /scale/read        -> {jobId}   (JSON または octet-stream の問い合わせ)
  *   GET  /jobs/{id}
@@ -95,6 +98,35 @@ public class BridgeHttpServer extends NanoHTTPD {
                 body.put("count", devices.length());
                 return withCors(json(Response.Status.OK, body));
             }
+            if ("/devices/connected".equals(uri) && method == Method.GET) {
+                JSONArray sessions = jobManager.listConnectedSessionsJson();
+                JSONObject body = new JSONObject();
+                body.put("sessions", sessions);
+                body.put("count", sessions.length());
+                return withCors(json(Response.Status.OK, body));
+            }
+            if ("/devices/connect".equals(uri) && method == Method.POST) {
+                JSONObject input = readJsonBody(session);
+                JSONObject entry =
+                        jobManager.getCore().validateDescriptor(
+                                input.optString("address", null),
+                                input.optString("transport", null),
+                                input.optString("serviceUuid", null),
+                                input.optString("writeUuid", null),
+                                input.optString("notifyUuid", null));
+                String jobId = jobManager.submitConnect(entry);
+                return withCors(json(Response.Status.ACCEPTED, jobManager.getJobJson(jobId)));
+            }
+            if ("/devices/disconnect".equals(uri) && method == Method.POST) {
+                JSONObject input = readJsonBody(session);
+                String address = input.optString("address", null);
+                if (address == null || address.trim().isEmpty()) {
+                    return withCors(error(
+                            Response.Status.BAD_REQUEST, "validation", "address is required"));
+                }
+                String jobId = jobManager.submitDisconnect(address);
+                return withCors(json(Response.Status.ACCEPTED, jobManager.getJobJson(jobId)));
+            }
             if ("/devices/scan".equals(uri) && method == Method.POST) {
                 JSONObject input = readJsonBody(session);
                 long timeoutMs = clamp(input.optLong("timeoutMs", 8000), 1000, 30000);
@@ -158,8 +190,10 @@ public class BridgeHttpServer extends NanoHTTPD {
                 body.put("service", "pdabridge");
                 body.put("port", port);
                 body.put("endpoints", new JSONArray(new String[]{
-                    "GET /health", "GET /devices", "POST /devices/scan",
+                    "GET /health", "GET /devices", "GET /devices/connected",
+                    "POST /devices/scan",
                     "POST /devices/inspect", "POST /devices/pair",
+                    "POST /devices/connect", "POST /devices/disconnect",
                     "POST /print", "POST /scale/read", "GET /jobs/{id}", "POST /shutdown"
                 }));
                 return withCors(json(Response.Status.OK, body));
@@ -300,6 +334,7 @@ public class BridgeHttpServer extends NanoHTTPD {
         body.put("bluetoothPresent", core.isAdapterPresent());
         body.put("bluetoothEnabled", core.isBluetoothEnabled());
         body.put("busy", jobManager.isBusy());
+        body.put("activeSessions", jobManager.getActiveSessionCount());
 
         JSONObject permissions = new JSONObject();
         permissions.put("scan", BluetoothPermissions.hasScan(context));
@@ -431,6 +466,9 @@ public class BridgeHttpServer extends NanoHTTPD {
     private Response.Status statusForStage(String stage) {
         if ("permission".equals(stage)) {
             return Response.Status.FORBIDDEN;
+        }
+        if ("disconnected".equals(stage)) {
+            return Response.Status.CONFLICT;
         }
         if ("validation".equals(stage)) {
             return Response.Status.BAD_REQUEST;
