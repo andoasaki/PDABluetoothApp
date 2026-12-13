@@ -26,14 +26,18 @@ import fi.iki.elonen.NanoHTTPD;
  *
  * API一覧:
  *   GET  /health
- *   GET  /devices
+ *   GET  /devices                    (Android側のペアリング済み一覧のみ)
  *   POST /devices/scan      -> {jobId}   (GET /jobs/{id} で結果待ち)
- *   POST /devices/register
+ *   POST /devices/inspect   -> {jobId}   (BLEのGATTプロファイルを返却。保存しません)
  *   POST /devices/pair      -> {jobId}
  *   POST /print             -> {jobId}   (octet-stream または JSON {dataBase64})
  *   POST /scale/read        -> {jobId}   (JSON または octet-stream の問い合わせ)
  *   GET  /jobs/{id}
  *   POST /shutdown
+ *
+ * ブリッジは機器設定を保存しません。/print と /scale/read では
+ * Web側DBで管理する機器設定（address / transport / BLE用UUID）を
+ * 毎回リクエストに含めてください。
  */
 public class BridgeHttpServer extends NanoHTTPD {
 
@@ -86,7 +90,7 @@ public class BridgeHttpServer extends NanoHTTPD {
             if (("/devices".equals(uri) || "/devices/paired".equals(uri))
                     && method == Method.GET) {
                 JSONObject body = new JSONObject();
-                JSONArray devices = jobManager.getCore().getDevicesJson();
+                JSONArray devices = jobManager.getCore().getBondedDevicesJson();
                 body.put("devices", devices);
                 body.put("count", devices.length());
                 return withCors(json(Response.Status.OK, body));
@@ -97,15 +101,15 @@ public class BridgeHttpServer extends NanoHTTPD {
                 String jobId = jobManager.submitScan(timeoutMs);
                 return withCors(json(Response.Status.ACCEPTED, jobManager.getJobJson(jobId)));
             }
-            if ("/devices/register".equals(uri) && method == Method.POST) {
+            if ("/devices/inspect".equals(uri) && method == Method.POST) {
                 JSONObject input = readJsonBody(session);
-                JSONObject entry = buildRegisterEntry(input);
-                if (entry == null) {
+                String address = input.optString("address", null);
+                if (address == null || address.trim().isEmpty()) {
                     return withCors(error(
                             Response.Status.BAD_REQUEST, "validation", "address is required"));
                 }
-                JSONObject saved = DeviceRegistry.upsert(context, entry);
-                return withCors(json(Response.Status.OK, saved));
+                String jobId = jobManager.submitInspect(address);
+                return withCors(json(Response.Status.ACCEPTED, jobManager.getJobJson(jobId)));
             }
             if ("/devices/pair".equals(uri) && method == Method.POST) {
                 JSONObject input = readJsonBody(session);
@@ -155,7 +159,7 @@ public class BridgeHttpServer extends NanoHTTPD {
                 body.put("port", port);
                 body.put("endpoints", new JSONArray(new String[]{
                     "GET /health", "GET /devices", "POST /devices/scan",
-                    "POST /devices/register", "POST /devices/pair",
+                    "POST /devices/inspect", "POST /devices/pair",
                     "POST /print", "POST /scale/read", "GET /jobs/{id}", "POST /shutdown"
                 }));
                 return withCors(json(Response.Status.OK, body));
@@ -184,11 +188,17 @@ public class BridgeHttpServer extends NanoHTTPD {
         byte[] payload;
         String address = null;
         String transport = null;
+        String serviceUuid = null;
+        String writeUuid = null;
+        String notifyUuid = null;
 
         if (contentType != null && contentType.contains("application/octet-stream")) {
             payload = readBody(session);
             address = queryParam(session, "address");
             transport = queryParam(session, "transport");
+            serviceUuid = queryParam(session, "serviceUuid");
+            writeUuid = queryParam(session, "writeUuid");
+            notifyUuid = queryParam(session, "notifyUuid");
         } else {
             JSONObject input = readJsonBody(session);
             String encoded = input.optString("dataBase64", null);
@@ -211,6 +221,9 @@ public class BridgeHttpServer extends NanoHTTPD {
             }
             address = input.optString("address", null);
             transport = input.optString("transport", null);
+            serviceUuid = input.optString("serviceUuid", null);
+            writeUuid = input.optString("writeUuid", null);
+            notifyUuid = input.optString("notifyUuid", null);
         }
 
         if (payload == null || payload.length == 0) {
@@ -219,7 +232,8 @@ public class BridgeHttpServer extends NanoHTTPD {
         }
 
         JSONObject entry =
-                jobManager.getCore().resolveDevice(address, "printer", transport);
+                jobManager.getCore().validateDescriptor(
+                        address, transport, serviceUuid, writeUuid, notifyUuid);
         String jobId = jobManager.submitPrint(entry, payload);
         return withCors(json(Response.Status.ACCEPTED, jobManager.getJobJson(jobId)));
     }
@@ -229,6 +243,9 @@ public class BridgeHttpServer extends NanoHTTPD {
         byte[] query = null;
         String address = null;
         String transport = null;
+        String serviceUuid = null;
+        String writeUuid = null;
+        String notifyUuid = null;
         long timeoutMs = 10000;
         long idleMs = 800;
 
@@ -237,6 +254,9 @@ public class BridgeHttpServer extends NanoHTTPD {
             query = (body != null && body.length > 0) ? body : null;
             address = queryParam(session, "address");
             transport = queryParam(session, "transport");
+            serviceUuid = queryParam(session, "serviceUuid");
+            writeUuid = queryParam(session, "writeUuid");
+            notifyUuid = queryParam(session, "notifyUuid");
             timeoutMs = parseLong(queryParam(session, "timeoutMs"), timeoutMs);
             idleMs = parseLong(queryParam(session, "idleMs"), idleMs);
         } else {
@@ -254,6 +274,9 @@ public class BridgeHttpServer extends NanoHTTPD {
             }
             address = input.optString("address", null);
             transport = input.optString("transport", null);
+            serviceUuid = input.optString("serviceUuid", null);
+            writeUuid = input.optString("writeUuid", null);
+            notifyUuid = input.optString("notifyUuid", null);
             timeoutMs = input.optLong("timeoutMs", timeoutMs);
             idleMs = input.optLong("idleMs", idleMs);
         }
@@ -262,7 +285,8 @@ public class BridgeHttpServer extends NanoHTTPD {
         idleMs = clamp(idleMs, 50, 10000);
 
         JSONObject entry =
-                jobManager.getCore().resolveDevice(address, "scale", transport);
+                jobManager.getCore().validateDescriptor(
+                        address, transport, serviceUuid, writeUuid, notifyUuid);
         String jobId = jobManager.submitRead(entry, query, timeoutMs, idleMs);
         return withCors(json(Response.Status.ACCEPTED, jobManager.getJobJson(jobId)));
     }
@@ -290,36 +314,6 @@ public class BridgeHttpServer extends NanoHTTPD {
         body.put("missingPermissions", missing);
         body.put("time", System.currentTimeMillis());
         return body;
-    }
-
-    private JSONObject buildRegisterEntry(JSONObject input) throws JSONException {
-        String address = input.optString("address", null);
-        if (address == null || address.trim().isEmpty()) {
-            return null;
-        }
-        JSONObject entry = new JSONObject();
-        entry.put("address", DeviceRegistry.normalize(address));
-        putIfPresent(entry, input, "name");
-        putIfPresent(entry, input, "transport");
-        putIfPresent(entry, input, "role");
-        putIfPresent(entry, input, "serviceUuid");
-        putIfPresent(entry, input, "writeUuid");
-        putIfPresent(entry, input, "notifyUuid");
-        if (!entry.has("transport")) {
-            entry.put("transport", "auto");
-        }
-        if (!entry.has("role")) {
-            entry.put("role", "generic");
-        }
-        entry.put("lastUsedAt", System.currentTimeMillis());
-        return entry;
-    }
-
-    private void putIfPresent(JSONObject target, JSONObject source, String key)
-            throws JSONException {
-        if (source.has(key) && !source.isNull(key)) {
-            target.put(key, source.get(key));
-        }
     }
 
     // ------------------------------------------------------------------ helpers

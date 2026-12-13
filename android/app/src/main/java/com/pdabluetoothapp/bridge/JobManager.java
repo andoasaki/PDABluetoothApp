@@ -133,7 +133,6 @@ public class JobManager {
                         result.put("transport", transport.getName());
                         result.put("bytesSent", payload.length);
                         finish(job, result);
-                        touch(entry);
                     } catch (BtException e) {
                         fail(job, e);
                     } catch (Exception e) {
@@ -171,7 +170,6 @@ public class JobManager {
                         result.put("dataBase64", Base64.encodeToString(data, Base64.NO_WRAP));
                         result.put("text", new String(data, StandardCharsets.UTF_8));
                         finish(job, result);
-                        touch(entry);
                     } catch (BtException e) {
                         fail(job, e);
                     } catch (Exception e) {
@@ -180,6 +178,27 @@ public class JobManager {
                         if (transport != null) {
                             transport.close();
                         }
+                        busy.set(false);
+                    }
+                });
+        return job.id;
+    }
+
+    // ------------------------------------------------------------------ inspect
+
+    public String submitInspect(String address) {
+        Job job = newJob("inspect");
+        executor.execute(
+                () -> {
+                    busy.set(true);
+                    try {
+                        JSONObject profile = core.inspectBleProfile(address);
+                        finish(job, profile);
+                    } catch (BtException e) {
+                        fail(job, e);
+                    } catch (Exception e) {
+                        fail(job, new BtException("discover", String.valueOf(e.getMessage()), e));
+                    } finally {
                         busy.set(false);
                     }
                 });
@@ -196,7 +215,7 @@ public class JobManager {
                     try {
                         boolean bonded = core.pairDevice(address);
                         JSONObject result = new JSONObject();
-                        result.put("address", DeviceRegistry.normalize(address));
+                        result.put("address", BluetoothCore.normalizeAddress(address));
                         result.put("bonded", bonded);
                         if (bonded) {
                             finish(job, result);
@@ -237,14 +256,6 @@ public class JobManager {
         job.finishedAt = System.currentTimeMillis();
         BridgeLog.add(
                 "job error: " + job.type + " stage=" + e.getStage() + " msg=" + e.getMessage());
-    }
-
-    private void touch(JSONObject entry) {
-        String address = entry.optString("address", null);
-        if (address != null && !address.isEmpty()
-                && DeviceRegistry.find(context, address) != null) {
-            DeviceRegistry.touchLastUsed(context, address);
-        }
     }
 
     public void shutdown() {

@@ -28,25 +28,17 @@ import {
 
 /**
  * @typedef {import('./src/bridgeApi').BridgeStatus} BridgeStatus
- * @typedef {import('./src/bridgeApi').RegisteredDevice} RegisteredDevice
+ * @typedef {import('./src/bridgeApi').BondedDevice} BondedDevice
  */
 
 function formatTransport(device) {
-  const t = device.transport || 'auto';
-  const flags = [];
-  if (device.registered) {
-    flags.push('登録済み');
-  }
-  if (device.bonded) {
-    flags.push('ペアリング済み');
-  }
-  return `${t}${flags.length ? ` / ${flags.join(' / ')}` : ''}`;
+  return device.bonded ? 'ペアリング済み' : '未ペアリング';
 }
 
 export default function App() {
   /** @type {BridgeStatus | null} */
   const [status, setStatus] = useState(null);
-  /** @type {RegisteredDevice[]} */
+  /** @type {BondedDevice[]} */
   const [devices, setDevices] = useState([]);
   /** @type {string[]} */
   const [logs, setLogs] = useState([]);
@@ -172,9 +164,9 @@ export default function App() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.heading}>登録済み・ペアリング済み機器</Text>
+        <Text style={styles.heading}>ペアリング済み機器</Text>
         {devices.length === 0 ? (
-          <Text>(まだありません。ブラウザ側の機器選択から登録します)</Text>
+          <Text>(まだありません。ブラウザ側のスキャンからペアリングします)</Text>
         ) : (
           devices.map(device => (
             <View key={device.address} style={styles.deviceRow}>

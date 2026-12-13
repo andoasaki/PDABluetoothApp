@@ -2,8 +2,11 @@
  * Webアプリ（Next.js）側でそのまま使えるブリッジクライアントの例です。
  * このファイル自体はアプリには組み込みません。ブラウザ側コードへコピーして使います。
  *
- * 前提: HTTPSページから http://127.0.0.1:8765 へのfetchが通ること
- * （Keyence Enterprise Browserで確認済みの想定で設計しています）。
+ * 前提:
+ * - HTTPSページから http://127.0.0.1:8765 へのfetchが通ること
+ *   （Keyence Enterprise Browserで確認済みの想定で設計しています）
+ * - ブリッジ側は機器設定を保存しません。アドレス／transport／BLE用UUIDは
+ *   Web側DBで管理し、毎回のリクエストに同梱します。
  */
 
 const BRIDGE_BASE = 'http://127.0.0.1:8765';
@@ -41,14 +44,14 @@ export async function ensureBridgeStarted() {
 }
 
 /**
- * 登録済み＋ペアリング済み機器の一覧を取得します。
+ * Android側でペアリング済みの機器一覧を取得します。
  * @returns {Promise<Array<Object>>}
  */
-export async function listDevices() {
+export async function listBondedDevices() {
   const res = await fetch(`${BRIDGE_BASE}/devices`);
   const body = await res.json();
   if (!res.ok) {
-    throw bridgeError(body, 'devices取得に失敗しました');
+    throw bridgeError(body, 'ペアリング済み機器の取得に失敗しました');
   }
   return body.devices || [];
 }
@@ -65,57 +68,105 @@ export async function scanDevices(timeoutMs = 8000) {
 }
 
 /**
- * ブラウザで選んだ機器をブリッジ側へ登録します。
- * @param {Object} device {address, name, transport, role, serviceUuid?, writeUuid?, notifyUuid?}
+ * BLE機器のGATTプロファイル（サービス／キャラクタリスティクス一覧）を取得します。
+ * 結果はブリッジ側に保存されません。Web側でUUIDを選んでDBへ登録してください。
+ *
+ * @param {string} address
+ * @returns {Promise<{address: string, services: Array<Object>}>}
+ */
+export async function inspectBleProfile(address) {
+  const jobId = await startJob('/devices/inspect', {address});
+  const job = await waitJob(jobId);
+  return job.result;
+}
+
+/**
+ * inspect結果から、書き込み／通知の候補をWeb側で推定します（初期選択の目安用）。
+ * ブリッジ側では推定しません。最終的な選択は画面で確認してください。
+ *
+ * @param {{services: Array<Object>}} profile
+ * @returns {{serviceUuid: string|null, writeUuid: string|null, notifyUuid: string|null}}
+ */
+export function suggestBleChars(profile) {
+  const standard16bit = uuid => /^0000[0-9a-f]{4}-0000-1000-8000-00805f9b34fb$/i.test(uuid);
+  let best = null;
+
+  for (const service of (profile && profile.services) || []) {
+    let writeUuid = null;
+    let notifyUuid = null;
+    for (const ch of service.characteristics || []) {
+      const props = ch.properties || [];
+      if (!writeUuid && (props.includes('write') || props.includes('writeWithoutResponse'))) {
+        writeUuid = ch.uuid;
+      }
+      if (!notifyUuid && (props.includes('notify') || props.includes('indicate'))) {
+        notifyUuid = ch.uuid;
+      }
+    }
+    let score = (writeUuid ? 10 : 0) + (notifyUuid ? 6 : 0);
+    if (!standard16bit(service.uuid)) {
+      score += 3;
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = {score, serviceUuid: service.uuid, writeUuid, notifyUuid};
+    }
+  }
+
+  return best
+    ? {serviceUuid: best.serviceUuid, writeUuid: best.writeUuid, notifyUuid: best.notifyUuid}
+    : {serviceUuid: null, writeUuid: null, notifyUuid: null};
+}
+
+/**
+ * （Web側の例）特定した機器設定をDBへ登録します。
+ * 実際の保存先API（Next.jsのRoute Handlerなど）はアプリ側で実装してください。
+ *
+ * @param {Object} device {address, name, transport, kind, lineId, serviceUuid?, writeUuid?, notifyUuid?}
  * @returns {Promise<Object>}
  */
-export async function registerDevice(device) {
-  const res = await fetch(`${BRIDGE_BASE}/devices/register`, {
+export async function saveDeviceToDb(device) {
+  const res = await fetch('/api/bluetooth/devices', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(device),
   });
-  const body = await res.json();
   if (!res.ok) {
-    throw bridgeError(body, '機器登録に失敗しました');
+    throw new Error('機器設定のDB保存に失敗しました');
   }
-  return body;
+  return res.json();
 }
 
 /**
  * 印刷コマンド（バイナリ）をそのまま送信します。
  * 接続・送信・切断はブリッジ側で行います。
  *
- * @param {string} address 機器アドレス（未指定時は登録済みプリンタ）
+ * @param {Object} device DBから取得した機器設定 {address, transport, serviceUuid?, writeUuid?, notifyUuid?}
  * @param {Uint8Array} bytes Webアプリ側で組み立てた印刷コマンド
- * @param {string} [transport] "spp" | "ble"
  */
-export async function printLabel(address, bytes, transport) {
-  const jobId = await startJob(`/print?address=${encodeURIComponent(address || '')}`, bytes, {
-    raw: true,
-    transport,
-  });
-  return waitJob(jobId);
+export async function printLabel(device, bytes) {
+  const jobId = await startJob('/print', bytes, {raw: true, device});
+  const job = await waitJob(jobId);
+  return job.result;
 }
 
 /**
  * 計量器から1回分のデータを読取ります。
  *
- * @param {Object} options
- * @param {string} [options.address]
- * @param {string} [options.transport]
+ * @param {Object} device DBから取得した機器設定 {address, transport, serviceUuid?, writeUuid?, notifyUuid?}
+ * @param {Object} [options]
  * @param {Uint8Array} [options.query] 問い合わせコマンド（必要な機種のみ）
  * @param {number} [options.timeoutMs]
  * @param {number} [options.idleMs]
  * @returns {Promise<{dataBase64: string, text: string, bytes: number}>}
  */
-export async function readScale(options = {}) {
+export async function readScale(device, options = {}) {
   const jobId = await startJob('/scale/read', {
-    address: options.address,
-    transport: options.transport,
-    queryBase64: options.query
-      ? bytesToBase64(options.query)
-      : undefined,
+    address: device.address,
+    transport: device.transport,
+    serviceUuid: device.serviceUuid,
+    writeUuid: device.writeUuid,
+    notifyUuid: device.notifyUuid,
+    queryBase64: options.query ? bytesToBase64(options.query) : undefined,
     timeoutMs: options.timeoutMs,
     idleMs: options.idleMs,
   });
@@ -128,10 +179,21 @@ export async function readScale(options = {}) {
 async function startJob(path, payload, opts) {
   let response;
   if (opts && opts.raw) {
-    // octet-stream で生バイト列を送ります（base64のオーバーヘッドがありません）
-    const url =
-      path + (opts.transport ? `&transport=${encodeURIComponent(opts.transport)}` : '');
-    response = await fetch(`${BRIDGE_BASE}${url}`, {
+    // octet-stream で生バイト列を送ります（base64のオーバーヘッドがありません）。
+    // 機器設定はクエリパラメータで同梱します。
+    const params = new URLSearchParams();
+    params.set('address', opts.device.address);
+    params.set('transport', opts.device.transport);
+    if (opts.device.serviceUuid) {
+      params.set('serviceUuid', opts.device.serviceUuid);
+    }
+    if (opts.device.writeUuid) {
+      params.set('writeUuid', opts.device.writeUuid);
+    }
+    if (opts.device.notifyUuid) {
+      params.set('notifyUuid', opts.device.notifyUuid);
+    }
+    response = await fetch(`${BRIDGE_BASE}${path}?${params.toString()}`, {
       method: 'POST',
       headers: {'Content-Type': 'application/octet-stream'},
       body: payload,

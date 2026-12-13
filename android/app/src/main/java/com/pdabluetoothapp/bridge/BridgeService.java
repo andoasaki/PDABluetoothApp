@@ -6,7 +6,6 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
@@ -53,20 +52,8 @@ public class BridgeService extends Service {
         return instance;
     }
 
-    public static int getConfiguredPort(Context context) {
-        SharedPreferences prefs =
-                context.getSharedPreferences("bridge_settings", Context.MODE_PRIVATE);
-        return prefs.getInt("port", DEFAULT_PORT);
-    }
-
-    public static long getIdleStopMs(Context context) {
-        SharedPreferences prefs =
-                context.getSharedPreferences("bridge_settings", Context.MODE_PRIVATE);
-        return prefs.getLong("idleStopMs", DEFAULT_IDLE_STOP_MS);
-    }
-
     public int getPort() {
-        return server != null ? server.getPort() : getConfiguredPort(this);
+        return server != null ? server.getPort() : DEFAULT_PORT;
     }
 
     public static void start(Context context) {
@@ -101,7 +88,7 @@ public class BridgeService extends Service {
             startForeground(NOTIFICATION_ID, notification);
         }
 
-        int port = getConfiguredPort(this);
+        int port = DEFAULT_PORT;
         jobManager = new JobManager(this);
         try {
             server =
@@ -155,10 +142,7 @@ public class BridgeService extends Service {
 
     private void resetIdleTimer() {
         handler.removeCallbacks(idleStopRunnable);
-        long idleStopMs = getIdleStopMs(this);
-        if (idleStopMs > 0) {
-            handler.postDelayed(idleStopRunnable, idleStopMs);
-        }
+        handler.postDelayed(idleStopRunnable, DEFAULT_IDLE_STOP_MS);
     }
 
     private void scheduleIdleStop(long delayMs) {
@@ -183,7 +167,7 @@ public class BridgeService extends Service {
     }
 
     private Notification buildNotification() {
-        int port = getConfiguredPort(this);
+        int port = DEFAULT_PORT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             return new Notification.Builder(this, CHANNEL_ID)
                     .setSmallIcon(getApplicationInfo().icon)

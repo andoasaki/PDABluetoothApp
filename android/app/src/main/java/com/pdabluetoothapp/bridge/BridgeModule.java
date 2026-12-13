@@ -37,7 +37,7 @@ public class BridgeModule extends ReactContextBaseJavaModule {
         ReactApplicationContext context = getReactApplicationContext();
         WritableMap status = Arguments.createMap();
         status.putBoolean("serviceRunning", BridgeService.isRunning());
-        status.putInt("port", BridgeService.getConfiguredPort(context));
+        status.putInt("port", BridgeService.DEFAULT_PORT);
         status.putBoolean("bluetoothPresent", core.isAdapterPresent());
         status.putBoolean("bluetoothEnabled", core.isBluetoothEnabled());
         status.putBoolean(
@@ -84,10 +84,10 @@ public class BridgeModule extends ReactContextBaseJavaModule {
         }
     }
 
-    /** 登録済み＋ペアリング済み一覧をJSON文字列で返します（JS側でパースします）。 */
+    /** Android側でペアリング済みの機器一覧をJSON文字列で返します（JS側でパースします）。 */
     @ReactMethod
-    public void getDevicesJson(Promise promise) {
-        JSONArray devices = core.getDevicesJson();
+    public void getBondedDevicesJson(Promise promise) {
+        JSONArray devices = core.getBondedDevicesJson();
         promise.resolve(devices.toString());
     }
 

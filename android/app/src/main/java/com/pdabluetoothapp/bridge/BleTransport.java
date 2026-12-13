@@ -12,9 +12,6 @@ import android.content.Context;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Locale;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
@@ -23,26 +20,15 @@ import java.util.concurrent.TimeUnit;
 /**
  * BLE (GATT) トランスポート。
  *
- * 1回の操作ごとに接続し、サービスを探索してベンダーの
- * 「書き込み用／通知用キャラクタリスティクス」を特定します。
- * UUIDのプリセットが登録情報にあればそれを優先し、なければ
- * 「書き込みと通知が両方ある非標準サービス」を推定します。
- * 推定に失敗する機種は、ブラウザ側から登録時にUUIDを渡すことで対応します。
+ * 1回の操作ごとに接続し、サービスを探索して、
+ * リクエストで指定されたUUIDのキャラクタリスティクスを使います。
+ * UUIDの特定は POST /devices/inspect で行い、結果の保存はWeb側DBの責務です。
+ * ブリッジ側でUUIDを推定することはしません。
  */
 public class BleTransport extends Transport {
 
     private static final UUID CCCD_UUID =
             UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
-
-    /** 推定探索で除外する標準プロファイル系サービス */
-    private static final Set<String> SKIP_SERVICES = new HashSet<>(Arrays.asList(
-            "00001800-0000-1000-8000-00805f9b34fb", // Generic Access
-            "00001801-0000-1000-8000-00805f9b34fb", // Generic Attribute
-            "0000180a-0000-1000-8000-00805f9b34fb", // Device Information
-            "0000180f-0000-1000-8000-00805f9b34fb", // Battery
-            "00001811-0000-1000-8000-00805f9b34fb", // Alert Notification
-            "00001812-0000-1000-8000-00805f9b34fb"  // Human Interface Device
-    ));
 
     private final Context context;
     private final BluetoothAdapter adapter;
@@ -255,110 +241,50 @@ public class BleTransport extends Transport {
             throw new BtException("discover", "No GATT services found on " + address);
         }
 
-        // 登録情報にUUID設定がある場合はそれを優先します
+        // UUIDはリクエスト時に必ず指定されます（保存はWeb側DBで行います）。
+        // 未指定の場合は推定せず、inspectで特定するよう促します。
         UUID presetService = parseUuid(serviceUuidText);
         UUID presetWrite = parseUuid(writeUuidText);
         UUID presetNotify = parseUuid(notifyUuidText);
-        if (presetWrite != null || presetNotify != null) {
-            for (BluetoothGattService service : services) {
-                if (presetService != null && !presetService.equals(service.getUuid())) {
-                    continue;
-                }
-                if (presetWrite != null) {
-                    writeCharacteristic = service.getCharacteristic(presetWrite);
-                }
-                if (presetNotify != null) {
-                    notifyCharacteristic = service.getCharacteristic(presetNotify);
-                }
-                if (writeCharacteristic != null || notifyCharacteristic != null) {
-                    break;
-                }
-            }
-            if (writeCharacteristic == null && notifyCharacteristic == null) {
-                throw new BtException(
-                        "discover",
-                        "Configured BLE characteristics not found. services=" + describeServices(services));
-            }
-            return;
-        }
-
-        // プリセットが無い場合は「書き込み＋通知がある非標準サービス」を推定します
-        BluetoothGattService best = null;
-        int bestScore = -1;
-        StringBuilder listing = new StringBuilder();
-        for (BluetoothGattService service : services) {
-            String uuidText = service.getUuid().toString();
-            listing.append(uuidText).append(' ');
-            if (SKIP_SERVICES.contains(uuidText.toLowerCase(Locale.US))) {
-                continue;
-            }
-            boolean hasWrite = false;
-            boolean hasNotify = false;
-            for (BluetoothGattCharacteristic ch : service.getCharacteristics()) {
-                int props = ch.getProperties();
-                if ((props & BluetoothGattCharacteristic.PROPERTY_WRITE) != 0
-                        || (props & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
-                    hasWrite = true;
-                }
-                if ((props & BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0
-                        || (props & BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0) {
-                    hasNotify = true;
-                }
-            }
-            int score = (hasWrite ? 10 : 0) + (hasNotify ? 6 : 0);
-            // 16bit標準UUIDのサービスは少し減点します
-            if (uuidText.length() > 8) {
-                score += 3;
-            }
-            if (score > bestScore) {
-                bestScore = score;
-                best = service;
-            }
-        }
-        if (best == null) {
-            throw new BtException(
-                    "discover", "No suitable BLE service found. services=" + listing);
-        }
-
-        for (BluetoothGattCharacteristic ch : best.getCharacteristics()) {
-            int props = ch.getProperties();
-            if (writeCharacteristic == null
-                    && (props & BluetoothGattCharacteristic.PROPERTY_WRITE) != 0) {
-                writeCharacteristic = ch;
-            } else if (writeCharacteristic == null
-                    && (props & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
-                    && ch.getUuid() != null) {
-                // 応答なし書き込みのみの特性は後回し候補として保持します
-                // （WRITE特性が見つかればそちらを優先するため、ここでは仮置きしません）
-            }
-            if (notifyCharacteristic == null
-                    && (props & BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0) {
-                notifyCharacteristic = ch;
-            } else if (notifyCharacteristic == null
-                    && (props & BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0) {
-                notifyCharacteristic = ch;
-            }
-        }
-        // WRITE（応答あり）が無く WRITE_NO_RESPONSE のみの場合
-        if (writeCharacteristic == null) {
-            for (BluetoothGattCharacteristic ch : best.getCharacteristics()) {
-                int props = ch.getProperties();
-                if ((props & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
-                    writeCharacteristic = ch;
-                    break;
-                }
-            }
-        }
-
-        if (writeCharacteristic == null && notifyCharacteristic == null) {
+        if (presetWrite == null) {
             throw new BtException(
                     "discover",
-                    "No writable/notifiable characteristic in service "
-                            + best.getUuid()
-                            + ". services="
-                            + listing);
+                    "writeUuid is required for BLE. Use POST /devices/inspect to discover it. services="
+                            + describeServices(services));
         }
-        BridgeLog.add("BLE heuristic service=" + best.getUuid() + " score=" + bestScore);
+
+        for (BluetoothGattService service : services) {
+            if (presetService != null && !presetService.equals(service.getUuid())) {
+                continue;
+            }
+            if (writeCharacteristic == null) {
+                writeCharacteristic = service.getCharacteristic(presetWrite);
+            }
+            if (presetNotify != null && notifyCharacteristic == null) {
+                notifyCharacteristic = service.getCharacteristic(presetNotify);
+            }
+            if (writeCharacteristic != null
+                    && (presetNotify == null || notifyCharacteristic != null)) {
+                break;
+            }
+        }
+
+        if (writeCharacteristic == null) {
+            throw new BtException(
+                    "discover",
+                    "Configured BLE write characteristic not found: "
+                            + writeUuidText
+                            + ". services="
+                            + describeServices(services));
+        }
+        if (presetNotify != null && notifyCharacteristic == null) {
+            throw new BtException(
+                    "discover",
+                    "Configured BLE notify characteristic not found: "
+                            + notifyUuidText
+                            + ". services="
+                            + describeServices(services));
+        }
     }
 
     private String describeServices(java.util.List<BluetoothGattService> services) {

@@ -19,12 +19,9 @@ import {NativeModules, PermissionsAndroid, Platform} from 'react-native';
  */
 
 /**
- * @typedef {Object} RegisteredDevice
+ * @typedef {Object} BondedDevice
  * @property {string} address Bluetoothアドレス (例 "AA:BB:CC:DD:EE:FF")
  * @property {string} [name] 機器名
- * @property {string} [transport] "spp" | "ble" | "auto"
- * @property {string} [role] "printer" | "scale" | "generic"
- * @property {boolean} registered アプリに登録済みかどうか
  * @property {boolean} bonded Android側でペアリング済みかどうか
  */
 
@@ -69,16 +66,16 @@ export async function stopService() {
 }
 
 /**
- * 登録済み＋ペアリング済み機器を統合した一覧を取得します。
+ * Android側でペアリング済みの機器一覧を取得します。
  * ネイティブ側はJSON文字列で返すため、ここでパースします。
  *
- * @returns {Promise<RegisteredDevice[]>}
+ * @returns {Promise<BondedDevice[]>}
  */
 export async function getDevices() {
   if (!Bridge) {
     return [];
   }
-  const jsonText = await Bridge.getDevicesJson();
+  const jsonText = await Bridge.getBondedDevicesJson();
   const parsed = JSON.parse(jsonText);
   return Array.isArray(parsed) ? parsed : [];
 }

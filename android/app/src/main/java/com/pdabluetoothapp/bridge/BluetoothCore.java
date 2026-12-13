@@ -18,7 +18,6 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -50,58 +49,30 @@ public class BluetoothCore {
     }
 
     /**
-     * 登録済み機器とAndroid側のペアリング済み機器を統合した一覧を返します。
-     * 各要素: {address, name, transport, role, registered, bonded, serviceUuid?, ...}
+     * Android側でペアリング済みの機器一覧を返します。
+     * ブリッジは機器設定を保存しないため、ここにはOSのボンディング情報のみが入ります。
+     * 各要素: {address, name, bonded: true}
      */
-    public JSONArray getDevicesJson() {
-        Map<String, JSONObject> merged = new LinkedHashMap<>();
-
-        for (JSONObject item : DeviceRegistry.toList(DeviceRegistry.loadAll(context))) {
-            String address = DeviceRegistry.normalize(item.optString("address", ""));
-            if (address.isEmpty()) {
-                continue;
-            }
-            JSONObject copy;
-            try {
-                copy = new JSONObject(item.toString());
-            } catch (JSONException e) {
-                copy = new JSONObject();
-            }
-            putQuiet(copy, "registered", true);
-            putQuiet(copy, "bonded", false);
-            merged.put(address, copy);
-        }
-
-        if (adapter != null && BluetoothPermissions.hasConnect(context)) {
-            Set<BluetoothDevice> bonded;
-            try {
-                bonded = adapter.getBondedDevices();
-            } catch (SecurityException e) {
-                bonded = null;
-            }
-            if (bonded != null) {
-                for (BluetoothDevice device : bonded) {
-                    String address = DeviceRegistry.normalize(device.getAddress());
-                    JSONObject existing = merged.get(address);
-                    if (existing == null) {
-                        existing = new JSONObject();
-                        putQuiet(existing, "address", address);
-                        putQuiet(existing, "transport", "auto");
-                        putQuiet(existing, "role", "generic");
-                        putQuiet(existing, "registered", false);
-                        merged.put(address, existing);
-                    }
-                    putQuiet(existing, "bonded", true);
-                    String name = safeName(device);
-                    if (name != null && !name.isEmpty()) {
-                        putQuiet(existing, "name", name);
-                    }
-                }
-            }
-        }
-
+    public JSONArray getBondedDevicesJson() {
         JSONArray out = new JSONArray();
-        for (JSONObject item : merged.values()) {
+        if (adapter == null || !BluetoothPermissions.hasConnect(context)) {
+            return out;
+        }
+        Set<BluetoothDevice> bonded;
+        try {
+            bonded = adapter.getBondedDevices();
+        } catch (SecurityException e) {
+            return out;
+        }
+        if (bonded == null) {
+            return out;
+        }
+        for (BluetoothDevice device : bonded) {
+            JSONObject item = new JSONObject();
+            putQuiet(item, "address", normalizeAddress(device.getAddress()));
+            String name = safeName(device);
+            putQuiet(item, "name", name != null ? name : "");
+            putQuiet(item, "bonded", true);
             out.put(item);
         }
         return out;
@@ -111,7 +82,7 @@ public class BluetoothCore {
      * BLEスキャンとClassic探索を順に実行し、結果を統合して返します。
      * 1トランスポートあたり timeoutMs ずつ待ちます（ジョブスレッドから呼んでください）。
      *
-     * 各要素: {address, name, rssi, transports: ["spp"|"ble", ...], bonded, registered}
+     * 各要素: {address, name, rssi, transports: ["spp"|"ble", ...], bonded}
      */
     public JSONArray scanDevices(long timeoutMs) throws BtException {
         if (adapter == null) {
@@ -152,7 +123,7 @@ public class BluetoothCore {
             return;
         }
         for (BluetoothDevice device : bonded) {
-            String address = DeviceRegistry.normalize(device.getAddress());
+            String address = normalizeAddress(device.getAddress());
             JSONObject item = getOrCreate(into, address);
             putQuiet(item, "bonded", true);
             String name = safeName(device);
@@ -180,7 +151,7 @@ public class BluetoothCore {
                             return;
                         }
                         String address =
-                                DeviceRegistry.normalize(result.getDevice().getAddress());
+                                normalizeAddress(result.getDevice().getAddress());
                         JSONObject item = getOrCreate(into, address);
                         String name = safeName(result.getDevice());
                         if (name == null || name.isEmpty()) {
@@ -250,7 +221,7 @@ public class BluetoothCore {
                             if (device == null) {
                                 return;
                             }
-                            String address = DeviceRegistry.normalize(device.getAddress());
+                            String address = normalizeAddress(device.getAddress());
                             JSONObject item = getOrCreate(into, address);
                             String name = safeName(device);
                             if (name != null && !name.isEmpty()) {
@@ -328,7 +299,7 @@ public class BluetoothCore {
         }
         BluetoothDevice device;
         try {
-            device = adapter.getRemoteDevice(DeviceRegistry.normalize(address));
+            device = adapter.getRemoteDevice(normalizeAddress(address));
         } catch (IllegalArgumentException e) {
             throw new BtException("pair", "Invalid Bluetooth address: " + address, e);
         }
@@ -387,65 +358,81 @@ public class BluetoothCore {
     }
 
     /**
-     * 操作対象機器の設定（登録情報）を解決します。
-     * address指定時は登録情報を優先しつつ、transport上書きを職務に反映します。
-     * address未指定時はロールに合う最後に使用した機器を返します。
+     * Bluetoothアドレスを大文字表記の正規形に揃えます。
      */
-    public JSONObject resolveDevice(String address, String role, String transportOverride)
+    public static String normalizeAddress(String address) {
+        return address == null ? "" : address.trim().toUpperCase(java.util.Locale.US);
+    }
+
+    /**
+     * リクエストで渡された機器設定を検証し、そのままTransport生成に渡せる形にします。
+     * ブリッジは機器設定を保存しないため、addressとtransportは必須です。
+     * BLEの場合はwriteUuidが必須です（POST /devices/inspect で特定した値をWeb側で保持します）。
+     */
+    public JSONObject validateDescriptor(
+            String address,
+            String transport,
+            String serviceUuid,
+            String writeUuid,
+            String notifyUuid)
             throws BtException {
-        JSONObject entry = null;
-        if (address != null && !address.trim().isEmpty()) {
-            entry = DeviceRegistry.find(context, address);
-            if (entry == null) {
-                entry = new JSONObject();
-                try {
-                    entry.put("address", DeviceRegistry.normalize(address));
-                    entry.put("transport", "auto");
-                    entry.put("role", role != null ? role : "generic");
-                } catch (JSONException ignored) {
-                    // 無視します
-                }
-            }
-        } else {
-            entry = DeviceRegistry.latestByRole(context, role);
-            if (entry == null) {
-                entry = DeviceRegistry.latestByRole(context, null);
-            }
-            if (entry == null) {
-                throw new BtException(
-                        "connect",
-                        "No device specified and no registered device for role="
-                                + role);
-            }
+        String normalizedAddress = normalizeAddress(address);
+        if (!normalizedAddress.matches("([0-9A-F]{2}:){5}[0-9A-F]{2}")) {
+            throw new BtException(
+                    "validation", "address is required and must be a Bluetooth address: " + address);
+        }
+        String normalizedTransport =
+                transport != null ? transport.trim().toLowerCase(java.util.Locale.US) : "";
+        if (!"spp".equals(normalizedTransport) && !"ble".equals(normalizedTransport)) {
+            throw new BtException(
+                    "validation", "transport is required and must be \"spp\" or \"ble\": " + transport);
+        }
+        if ("ble".equals(normalizedTransport)
+                && (writeUuid == null || writeUuid.trim().isEmpty())) {
+            throw new BtException(
+                    "validation",
+                    "writeUuid is required for BLE. Discover it with POST /devices/inspect and store it on the Web side.");
         }
 
-        if (entry == null) {
-            throw new BtException("connect", "Device could not be resolved");
-        }
-
-        if (transportOverride != null && !transportOverride.trim().isEmpty()) {
-            try {
-                entry.put("transport", transportOverride.trim().toLowerCase());
-            } catch (JSONException ignored) {
-                // 無視します
+        JSONObject entry = new JSONObject();
+        try {
+            entry.put("address", normalizedAddress);
+            entry.put("transport", normalizedTransport);
+            if (serviceUuid != null && !serviceUuid.trim().isEmpty()) {
+                entry.put("serviceUuid", serviceUuid.trim());
             }
+            if (writeUuid != null && !writeUuid.trim().isEmpty()) {
+                entry.put("writeUuid", writeUuid.trim());
+            }
+            if (notifyUuid != null && !notifyUuid.trim().isEmpty()) {
+                entry.put("notifyUuid", notifyUuid.trim());
+            }
+        } catch (JSONException ignored) {
+            // 無視します
         }
         return entry;
     }
 
     /**
+     * BLE機器のGATTプロファイル（サービス／キャラクタリスティクス一覧）を取得します。
+     * 結果は保存せず、そのままWeb側へ返却します。
+     */
+    public JSONObject inspectBleProfile(String address) throws BtException {
+        return BleInspector.inspect(context, adapter, normalizeAddress(address));
+    }
+
+    /**
      * エントリのtransport設定に従ってTransport実装を生成します。
-     * "auto" の場合は、BLE用UUID設定がある機器はBLE、それ以外はSPPを選びます。
      */
     public Transport createTransport(JSONObject entry) throws BtException {
         if (adapter == null) {
             throw new BtException("connect", "Bluetooth adapter is not available");
         }
-        String address = DeviceRegistry.normalize(entry.optString("address", ""));
+        String address = normalizeAddress(entry.optString("address", ""));
         if (address.isEmpty()) {
             throw new BtException("connect", "Device address is empty");
         }
-        String transport = entry.optString("transport", "auto").trim().toLowerCase();
+        String transport = entry.optString("transport", "").trim().toLowerCase();
         String serviceUuid = entry.optString("serviceUuid", null);
         String writeUuid = entry.optString("writeUuid", null);
         String notifyUuid = entry.optString("notifyUuid", null);
@@ -456,11 +443,8 @@ public class BluetoothCore {
         if ("spp".equals(transport)) {
             return new SppTransport(context, adapter, address);
         }
-        // auto
-        if (serviceUuid != null || writeUuid != null || notifyUuid != null) {
-            return new BleTransport(context, adapter, address, serviceUuid, writeUuid, notifyUuid);
-        }
-        return new SppTransport(context, adapter, address);
+        throw new BtException(
+                "validation", "transport must be \"spp\" or \"ble\": " + transport);
     }
 
     private JSONObject getOrCreate(Map<String, JSONObject> map, String address) {
@@ -471,14 +455,6 @@ public class BluetoothCore {
                 item.put("address", address);
                 item.put("name", "");
                 item.put("bonded", false);
-                JSONObject registered = DeviceRegistry.find(context, address);
-                item.put("registered", registered != null);
-                if (registered != null) {
-                    String t = registered.optString("transport", "auto");
-                    if (!t.isEmpty()) {
-                        item.put("transport", t);
-                    }
-                }
                 JSONArray transports = new JSONArray();
                 item.put("transports", transports);
             } catch (JSONException ignored) {
