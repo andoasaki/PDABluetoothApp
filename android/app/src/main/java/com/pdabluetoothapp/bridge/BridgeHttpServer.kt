@@ -51,6 +51,10 @@ class BridgeHttpServer(
                 return withCors(newFixedLengthResponse(Response.Status.NO_CONTENT, MIME_JSON, ""))
             }
 
+            if (method == Method.GET && uri == "/health") {
+                return withCors(json(Response.Status.OK, healthJson()))
+            }
+
             if (method == Method.GET && uri == "/") {
                 return withCors(json(Response.Status.OK, rootJson()))
             }
@@ -77,6 +81,31 @@ class BridgeHttpServer(
                     e.message ?: e.toString(),
                 ),
             )
+        }
+    }
+
+    private fun healthJson(): JSONObject {
+        val core = jobManager.getCore()
+        val missing = JSONArray()
+        BluetoothPermissions.missingEssential(appContext).forEach { missing.put(it) }
+        return JSONObject().apply {
+            put("ok", true)
+            put("serviceRunning", true)
+            put("port", port)
+            put("bluetoothPresent", core.isAdapterPresent())
+            put("bluetoothEnabled", core.isBluetoothEnabled())
+            put("busy", jobManager.isBusy())
+            put("activeSessions", jobManager.getActiveSessionCount())
+            put(
+                "permissions",
+                JSONObject().apply {
+                    put("scan", BluetoothPermissions.hasScan(appContext))
+                    put("connect", BluetoothPermissions.hasConnect(appContext))
+                    put("notifications", BluetoothPermissions.hasNotifications(appContext))
+                },
+            )
+            put("missingPermissions", missing)
+            put("time", System.currentTimeMillis())
         }
     }
 
