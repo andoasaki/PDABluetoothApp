@@ -39,7 +39,7 @@ import java.nio.charset.StandardCharsets
  */
 class BridgeHttpServer(
     context: Context,
-    private val port: Int,
+    val port: Int,
     private val jobManager: JobManager,
     private val onActivity: Runnable?,
     private val onShutdownRequest: Runnable?,
@@ -82,7 +82,7 @@ class BridgeHttpServer(
             }
             if ("/devices/disconnect" == uri && method == Method.POST) {
                 val input = readJsonBody(session)
-                val address = input.optString("address", null)
+                val address = optStringOrNull(input, "address")
                 if (address == null || address.trim().isEmpty()) {
                     return withCors(
                         error(Response.Status.BAD_REQUEST, "validation", "address is required"),
@@ -96,11 +96,11 @@ class BridgeHttpServer(
             if ("/devices/connect" == uri && method == Method.POST) {
                 val input = readJsonBody(session)
                 val entry = jobManager.getCore().validateDescriptor(
-                    input.optString("address", null),
-                    input.optString("transport", null),
-                    input.optString("serviceUuid", null),
-                    input.optString("writeUuid", null),
-                    input.optString("notifyUuid", null),
+                    optStringOrNull(input, "address"),
+                    optStringOrNull(input, "transport"),
+                    optStringOrNull(input, "serviceUuid"),
+                    optStringOrNull(input, "writeUuid"),
+                    optStringOrNull(input, "notifyUuid"),
                 )
                 val jobId = jobManager.submitConnect(entry)
                 return withCors(
@@ -271,7 +271,7 @@ class BridgeHttpServer(
             idleMs = parseLong(queryParam(session, "idleMs"), idleMs)
         } else {
             val input = readJsonBody(session)
-            val encoded = input.optString("queryBase64", null)
+            val encoded = optStringOrNull(input, "queryBase64")
             if (encoded != null && encoded.isNotEmpty()) {
                 query = try {
                     Base64.decode(encoded, Base64.DEFAULT)
@@ -285,11 +285,11 @@ class BridgeHttpServer(
                     )
                 }
             }
-            address = input.optString("address", null)
-            transport = input.optString("transport", null)
-            serviceUuid = input.optString("serviceUuid", null)
-            writeUuid = input.optString("writeUuid", null)
-            notifyUuid = input.optString("notifyUuid", null)
+            address = optStringOrNull(input, "address")
+            transport = optStringOrNull(input, "transport")
+            serviceUuid = optStringOrNull(input, "serviceUuid")
+            writeUuid = optStringOrNull(input, "writeUuid")
+            notifyUuid = optStringOrNull(input, "notifyUuid")
             timeoutMs = input.optLong("timeoutMs", timeoutMs)
             idleMs = input.optLong("idleMs", idleMs)
         }
@@ -328,9 +328,9 @@ class BridgeHttpServer(
             notifyUuid = queryParam(session, "notifyUuid")
         } else {
             val input = readJsonBody(session)
-            var encoded = input.optString("dataBase64", null)
+            var encoded = optStringOrNull(input, "dataBase64")
             if (encoded == null || encoded.isEmpty()) {
-                encoded = input.optString("data", null)
+                encoded = optStringOrNull(input, "data")
             }
             if (encoded == null || encoded.isEmpty()) {
                 return withCors(
@@ -352,11 +352,11 @@ class BridgeHttpServer(
                     ),
                 )
             }
-            address = input.optString("address", null)
-            transport = input.optString("transport", null)
-            serviceUuid = input.optString("serviceUuid", null)
-            writeUuid = input.optString("writeUuid", null)
-            notifyUuid = input.optString("notifyUuid", null)
+            address = optStringOrNull(input, "address")
+            transport = optStringOrNull(input, "transport")
+            serviceUuid = optStringOrNull(input, "serviceUuid")
+            writeUuid = optStringOrNull(input, "writeUuid")
+            notifyUuid = optStringOrNull(input, "notifyUuid")
         }
 
         if (payload.isEmpty()) {
@@ -405,6 +405,13 @@ class BridgeHttpServer(
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private fun optStringOrNull(json: JSONObject, name: String): String? {
+        if (!json.has(name) || json.isNull(name)) {
+            return null
+        }
+        return json.optString(name)
+    }
 
     @Throws(IOException::class, JSONException::class)
     private fun readJsonBody(session: IHTTPSession): JSONObject {

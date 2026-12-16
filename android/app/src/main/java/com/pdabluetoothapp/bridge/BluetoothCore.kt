@@ -33,6 +33,13 @@ class BluetoothCore(context: Context) {
             return address?.trim()?.uppercase(Locale.US) ?: ""
         }
 
+        private fun optStringOrNull(json: JSONObject, name: String): String? {
+            if (!json.has(name) || json.isNull(name)) {
+                return null
+            }
+            return json.optString(name)
+        }
+
         private fun putQuiet(json: JSONObject, key: String, value: Any?) {
             try {
                 json.put(key, value)
@@ -220,8 +227,9 @@ class BluetoothCore(context: Context) {
             override fun onReceive(c: Context?, intent: Intent?) {
                 val action = intent?.action
                 if (BluetoothDevice.ACTION_FOUND == action) {
+                    @Suppress("DEPRECATION")
                     val device: BluetoothDevice? =
-                        intent?.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                     if (device == null) {
                         return
                     }
@@ -433,9 +441,9 @@ class BluetoothCore(context: Context) {
             throw BtException("connect", "Device address is empty")
         }
         val transport = entry.optString("transport", "").trim().lowercase(Locale.US)
-        val serviceUuid = entry.optString("serviceUuid", null)
-        val writeUuid = entry.optString("writeUuid", null)
-        val notifyUuid = entry.optString("notifyUuid", null)
+        val serviceUuid = optStringOrNull(entry, "serviceUuid")
+        val writeUuid = optStringOrNull(entry, "writeUuid")
+        val notifyUuid = optStringOrNull(entry, "notifyUuid")
 
         if (transport == "ble") {
             return BleTransport(
