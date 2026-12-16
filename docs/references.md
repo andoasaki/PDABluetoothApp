@@ -12,3 +12,11 @@
 | --- | --- | --- | --- |
 | プロジェクト全体 | React Native「Getting Started without a framework」<br>https://reactnative.dev/docs/getting-started-without-a-framework | React Native bare workflow の構成と初期化手順 | 2026-12-17 |
 | Androidビルド設定 | React Native「Android & iOS」<br>https://reactnative.dev/docs/set-up-your-environment | Android SDK・JDK・Gradle設定 | 2026-12-17 |
+
+## Android Manifest・権限
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `AndroidManifest.xml` | Android Developers「Bluetooth permissions」<br>https://developer.android.com/develop/connectivity/bluetooth/bt-permissions | Android 12以降の `BLUETOOTH_SCAN` / `BLUETOOTH_CONNECT`、`neverForLocation`、Android 11以下向け権限 | 2026-12-17 |
+| `AndroidManifest.xml` | Android Developers「Foreground service types」<br>https://developer.android.com/develop/background-work/services/fgs/service-types#connected-device | `connectedDevice` 用の `FOREGROUND_SERVICE_CONNECTED_DEVICE` 権限 | 2026-12-17 |
+| `AndroidManifest.xml` | Android Developers「Notification runtime permission」<br>https://developer.android.com/develop/ui/views/notifications/notification-permission | Android 13以降の `POST_NOTIFICATIONS` 権限 | 2026-12-17 |
