@@ -37,3 +37,11 @@
 | `BleTransport.kt` | Android Developers「BluetoothGattCallback」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGattCallback | 接続状態変化、サービス探索、characteristic通知・write完了、MTU変更、descriptor write | 2026-12-17 |
 | `BleTransport.kt` | Android Developers「BluetoothGatt」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt | `connectGatt`、`discoverServices`、`requestMtu`、`writeCharacteristic`、`setCharacteristicNotification`、`writeDescriptor` | 2026-12-17 |
 | `BleTransport.kt` | Bluetooth SIG「GATT Descriptor Definitions」<br>https://www.bluetooth.com/specifications/assigned-numbers/ | CCCD (0x2902) のUUIDと通知／インディケート有効化値 | 2026-12-17 |
+
+## Bluetooth操作全般
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `BluetoothCore.kt` | Android Developers「Bluetooth overview」<br>https://developer.android.com/develop/connectivity/bluetooth | アダプタ取得、ペアリング済み一覧、Classic探索 | 2026-12-17 |
+| `BluetoothCore.kt` | Android Developers「BluetoothLeScanner」<br>https://developer.android.com/reference/android/bluetooth/le/BluetoothLeScanner | BLEスキャンの開始・停止、ScanCallback | 2026-12-17 |
+| `BluetoothCore.kt` | Android Developers「BluetoothDevice」<br>https://developer.android.com/reference/android/bluetooth/BluetoothDevice | `createBond`、`ACTION_FOUND`、`ACTION_BOND_STATE_CHANGED` | 2026-12-17 |
