@@ -27,3 +27,13 @@
 | --- | --- | --- | --- |
 | `BluetoothPermissions.kt` | Android Developers「Request runtime permissions」<br>https://developer.android.com/training/permissions/requesting | `checkSelfPermission` による実行時権限判定 | 2026-12-17 |
 | `BridgeLog.kt` | Android Developers「org.json.JSONArray」<br>https://developer.android.com/reference/org/json/JSONArray | ログのJSON配列化 | 2026-12-17 |
+
+## トランスポート
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `SppTransport.kt` | Android Developers「BluetoothSocket」<br>https://developer.android.com/reference/android/bluetooth/BluetoothSocket | RFCOMM接続、入出力ストリーム、切断処理 | 2026-12-17 |
+| `SppTransport.kt` | Android Developers「BluetoothAdapter」<br>https://developer.android.com/reference/android/bluetooth/BluetoothAdapter | `getRemoteDevice`、`cancelDiscovery` | 2026-12-17 |
+| `BleTransport.kt` | Android Developers「BluetoothGattCallback」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGattCallback | 接続状態変化、サービス探索、characteristic通知・write完了、MTU変更、descriptor write | 2026-12-17 |
+| `BleTransport.kt` | Android Developers「BluetoothGatt」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt | `connectGatt`、`discoverServices`、`requestMtu`、`writeCharacteristic`、`setCharacteristicNotification`、`writeDescriptor` | 2026-12-17 |
+| `BleTransport.kt` | Bluetooth SIG「GATT Descriptor Definitions」<br>https://www.bluetooth.com/specifications/assigned-numbers/ | CCCD (0x2902) のUUIDと通知／インディケート有効化値 | 2026-12-17 |
