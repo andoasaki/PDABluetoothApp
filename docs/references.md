@@ -107,3 +107,11 @@
 | --- | --- | --- | --- |
 | `LaunchActivity.kt` / `AndroidManifest.xml` | Android Developers「Deep links and intent filters」<br>https://developer.android.com/training/app-links/deep-linking | カスタムスキーム `pdabridge://start` のintent-filter | 2026-12-17 |
 | `AndroidManifest.xml` | Android Developers「Activity element」<br>https://developer.android.com/guide/topics/manifest/activity-element | 画面を表示しない `Theme.NoDisplay`、`noHistory` | 2026-12-17 |
+
+## React Native ネイティブモジュール
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `BridgeModule.kt` | React Native「Native Modules」<br>https://reactnative.dev/docs/native-modules-android | `ReactContextBaseJavaModule`、`@ReactMethod`、`Promise` | 2026-12-17 |
+| `BridgeModule.kt` | React Native「Native Modules: Argument types」<br>https://reactnative.dev/docs/native-modules-android#argument-types | `WritableMap` / `WritableArray` による値返却 | 2026-12-17 |
+| `BridgePackage.kt` / `MainApplication.kt` | React Native「Native Modules: Register the module」<br>https://reactnative.dev/docs/native-modules-android#register-the-module | `ReactPackage` の作成と `PackageList` への登録 | 2026-12-17 |
