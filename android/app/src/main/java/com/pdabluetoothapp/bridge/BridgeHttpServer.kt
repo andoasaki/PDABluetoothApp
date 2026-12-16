@@ -111,6 +111,15 @@ class BridgeHttpServer(
                 return withCors(json(Response.Status.ACCEPTED, jobManager.getJobJson(jobId)))
             }
 
+            if (method == Method.GET && uri == "/devices/connected") {
+                val sessions = jobManager.listConnectedSessionsJson()
+                val body = JSONObject().apply {
+                    put("sessions", sessions)
+                    put("count", sessions.length())
+                }
+                return withCors(json(Response.Status.OK, body))
+            }
+
             if (method == Method.GET && (uri == "/devices" || uri == "/devices/paired")) {
                 val devices = jobManager.getCore().getBondedDevicesJson()
                 val body = JSONObject().apply {
