@@ -26,3 +26,13 @@
 | 対象 | 参考資料 | 参照した内容 | 参照日 |
 | --- | --- | --- | --- |
 | `BridgeLog.kt` | Android Developers「org.json.JSONArray」<br>https://developer.android.com/reference/org/json/JSONArray | ログをJSON配列として返す処理 | 2026-12-17 |
+
+## トランスポート
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `SppTransport.kt` | Android Developers「BluetoothSocket」<br>https://developer.android.com/reference/android/bluetooth/BluetoothSocket | RFCOMM接続、入出力ストリーム、明示的な切断 | 2026-12-17 |
+| `SppTransport.kt` | Android Developers「BluetoothAdapter」<br>https://developer.android.com/reference/android/bluetooth/BluetoothAdapter | リモートデバイス取得、探索停止 | 2026-12-17 |
+| `BleTransport.kt` | Android Developers「BluetoothGattCallback」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGattCallback | 接続状態、サービス探索、通知、書き込み完了、MTU、descriptor書き込みのコールバック | 2026-12-17 |
+| `BleTransport.kt` | Android Developers「BluetoothGatt」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt | GATT接続、サービス探索、MTU要求、通知有効化、特性書き込み | 2026-12-17 |
+| `SppTransport.kt` / `BleTransport.kt` | Android Developers「Bluetooth permissions」<br>https://developer.android.com/develop/connectivity/bluetooth/bt-permissions | 各Bluetooth API呼び出し前の権限確認と `SecurityException` の処理 | 2026-12-17 |
