@@ -43,3 +43,11 @@
 | --- | --- | --- | --- |
 | `BleInspector.kt` | Android Developers「BluetoothGatt」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt | 一時的なGATT接続、サービス探索、取得後の切断 | 2026-12-17 |
 | `BleInspector.kt` | Android Developers「BluetoothGattCharacteristic」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGattCharacteristic | 特性プロパティの定数と一覧化 | 2026-12-17 |
+
+## Bluetooth操作全般
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `BluetoothCore.kt` | Android Developers「Bluetooth overview」<br>https://developer.android.com/develop/connectivity/bluetooth | アダプタ取得、ペアリング済み一覧、Classic探索 | 2026-12-17 |
+| `BluetoothCore.kt` | Android Developers「BluetoothLeScanner」<br>https://developer.android.com/reference/android/bluetooth/le/BluetoothLeScanner | BLEスキャンの開始・停止 | 2026-12-17 |
+| `BluetoothCore.kt` | Android Developers「BluetoothDevice」<br>https://developer.android.com/reference/android/bluetooth/BluetoothDevice | ボンディング開始、状態変化、機器情報取得 | 2026-12-17 |
