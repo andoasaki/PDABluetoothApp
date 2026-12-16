@@ -100,3 +100,10 @@
 | `POST /print` | Android Developers「Base64」<br>https://developer.android.com/reference/android/util/Base64 | octet-streamの生データとJSON `dataBase64` のデコード | 2026-12-17 |
 | `POST /scale/read` | Android Developers「BluetoothGattCharacteristic」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGattCharacteristic | 問い合わせ送信後の通知データ受信 | 2026-12-17 |
 | `POST /shutdown` | Android Developers「Service.stopSelf」<br>https://developer.android.com/reference/android/app/Service#stopSelf() | 応答返却後にサービスを停止する処理 | 2026-12-17 |
+
+## ディープリンク起動
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `LaunchActivity.kt` / `AndroidManifest.xml` | Android Developers「Deep links and intent filters」<br>https://developer.android.com/training/app-links/deep-linking | カスタムスキーム `pdabridge://start` のintent-filter | 2026-12-17 |
+| `AndroidManifest.xml` | Android Developers「Activity element」<br>https://developer.android.com/guide/topics/manifest/activity-element | 画面を表示しない `Theme.NoDisplay`、`noHistory` | 2026-12-17 |
