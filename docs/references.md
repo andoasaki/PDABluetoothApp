@@ -85,3 +85,4 @@
 | `GET /devices`（`/devices/paired`） | Android Developers「BluetoothAdapter.getBondedDevices」<br>https://developer.android.com/reference/android/bluetooth/BluetoothAdapter#getBondedDevices() | OSのペアリング済み機器一覧の取得 | 2026-12-17 |
 | `POST /devices/scan` | Android Developers「BluetoothLeScanner.startScan」<br>https://developer.android.com/reference/android/bluetooth/le/BluetoothLeScanner#startScan(java.util.List,android.bluetooth.le.ScanSettings,android.bluetooth.le.ScanCallback) | BLEスキャンとClassic探索を統合した結果の返却設計 | 2026-12-17 |
 | `POST /devices/inspect` | Android Developers「BluetoothGatt.discoverServices」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt#discoverServices() | GATTサービス・キャラクタリスティクス一覧の取得 | 2026-12-17 |
+| `POST /devices/pair` | Android Developers「BluetoothDevice.createBond」<br>https://developer.android.com/reference/android/bluetooth/BluetoothDevice#createBond() | SPPペアリング開始とボンディング状態変化の待機 | 2026-12-17 |

@@ -79,6 +79,19 @@ class BridgeHttpServer(
             if ("/health" == uri && method == Method.GET) {
                 return withCors(json(Response.Status.OK, healthJson()))
             }
+            if ("/devices/pair" == uri && method == Method.POST) {
+                val input = readJsonBody(session)
+                val address = input.optString("address", "")
+                if (address.isBlank()) {
+                    return withCors(
+                        error(Response.Status.BAD_REQUEST, "validation", "address is required"),
+                    )
+                }
+                val jobId = jobManager.submitPair(address)
+                return withCors(
+                    json(Response.Status.ACCEPTED, jobManager.getJobJson(jobId)),
+                )
+            }
             if ("/devices/inspect" == uri && method == Method.POST) {
                 val input = readJsonBody(session)
                 val address = input.optString("address", "")
