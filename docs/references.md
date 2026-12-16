@@ -108,3 +108,12 @@
 | `BridgeModule.kt` | React Native「Native Modules」<br>https://reactnative.dev/docs/native-modules-android | `ReactContextBaseJavaModule`、`@ReactMethod`、`Promise` によるKotlinネイティブモジュール実装 | 2026-12-17 |
 | `BridgeModule.kt` | React Native「Native Modules: Data types」<br>https://reactnative.dev/docs/native-modules-android#argument-types | `WritableMap` / `WritableArray` を使ったJSへの値返却 | 2026-12-17 |
 | `BridgePackage.kt` / `MainApplication.kt` | React Native「Native Modules: Register the module」<br>https://reactnative.dev/docs/native-modules-android#register-the-module | `ReactPackage` の作成と `PackageList` への手動登録 | 2026-12-17 |
+
+## React Native 画面・JSラッパー
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `App.js` | React Native「Core Components and APIs」<br>https://reactnative.dev/docs/components-and-apis | `View` / `Text` / `ScrollView` / `Button` / `ActivityIndicator` による画面構成 | 2026-12-17 |
+| `App.js` | React「Hooks API Reference」<br>https://react.dev/reference/react/hooks | `useState` / `useEffect` / `useCallback` / `useRef` による状態管理と定期更新 | 2026-12-17 |
+| `src/bridgeApi.js` | React Native「PermissionsAndroid」<br>https://reactnative.dev/docs/permissionsandroid | Android実行時権限（Bluetooth・通知・位置情報）の一括リクエスト | 2026-12-17 |
+| `src/bridgeApi.js` | React Native「Native Modules」<br>https://reactnative.dev/docs/native-modules-android | `NativeModules.Bridge` 経由のメソッド呼び出しとPromise処理 | 2026-12-17 |
