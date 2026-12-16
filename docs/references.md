@@ -92,3 +92,4 @@
 | `GET /devices/connected` | 既存アプリの仕様（`README.md`） | 維持中セッション一覧と予期しない切断（`state: "lost"`）の状態表現 | 2026-12-17 |
 | `POST /print` | Android Developers「Base64」<br>https://developer.android.com/reference/android/util/Base64 | octet-streamの生データ受信とJSON `dataBase64` のデコード | 2026-12-17 |
 | `POST /scale/read` | Android Developers「BluetoothGattCharacteristic」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGattCharacteristic | 通知データの受信と、問い合わせコマンド送信後の応答待ち | 2026-12-17 |
+| `POST /shutdown` | Android Developers「Service.stopSelf」<br>https://developer.android.com/reference/android/app/Service#stopSelf() | 応答返却後にサービスを停止する処理 | 2026-12-17 |

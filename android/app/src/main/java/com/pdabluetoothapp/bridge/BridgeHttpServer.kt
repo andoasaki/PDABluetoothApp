@@ -162,6 +162,22 @@ class BridgeHttpServer(
                 return withCors(json(Response.Status.OK, body))
             }
 
+            if ("/shutdown" == uri && method == Method.POST) {
+                val body = JSONObject()
+                body.put("ok", true)
+                onShutdownRequest?.let { request ->
+                    Thread {
+                        try {
+                            Thread.sleep(150)
+                        } catch (ignored: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                        }
+                        request.run()
+                    }.start()
+                }
+                return withCors(json(Response.Status.OK, body))
+            }
+
             if (uri.startsWith("/jobs/") && method == Method.GET) {
                 val jobId = uri.substring("/jobs/".length).replace("/", "")
                 val job = jobManager.getJobJson(jobId)
