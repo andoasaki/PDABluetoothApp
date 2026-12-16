@@ -89,3 +89,4 @@
 | 対象 | 参考資料 | 参照した内容 | 参照日 |
 | --- | --- | --- | --- |
 | `GET /health` | 現行API仕様（`README.md`） | サービス・Bluetooth・権限・混雑状態の返却項目 | 2026-12-17 |
+| `GET /devices`（`/devices/paired`） | Android Developers「BluetoothAdapter.getBondedDevices」<br>https://developer.android.com/reference/android/bluetooth/BluetoothAdapter#getBondedDevices() | OSのペアリング済み機器一覧の取得 | 2026-12-17 |

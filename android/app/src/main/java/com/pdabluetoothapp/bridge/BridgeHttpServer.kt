@@ -55,6 +55,15 @@ class BridgeHttpServer(
                 return withCors(json(Response.Status.OK, healthJson()))
             }
 
+            if (method == Method.GET && (uri == "/devices" || uri == "/devices/paired")) {
+                val devices = jobManager.getCore().getBondedDevicesJson()
+                val body = JSONObject().apply {
+                    put("devices", devices)
+                    put("count", devices.length())
+                }
+                return withCors(json(Response.Status.OK, body))
+            }
+
             if (method == Method.GET && uri == "/") {
                 return withCors(json(Response.Status.OK, rootJson()))
             }
