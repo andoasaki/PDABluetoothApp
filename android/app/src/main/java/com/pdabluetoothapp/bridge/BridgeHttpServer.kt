@@ -121,6 +121,21 @@ class BridgeHttpServer(
                 return withCors(json(Response.Status.OK, body))
             }
 
+            if (uri.startsWith("/jobs/") && method == Method.GET) {
+                val jobId = uri.substring("/jobs/".length).replace("/", "")
+                val job = jobManager.getJobJson(jobId)
+                if (job == null) {
+                    return withCors(
+                        error(
+                            Response.Status.NOT_FOUND,
+                            "validation",
+                            "job not found: $jobId",
+                        ),
+                    )
+                }
+                return withCors(json(Response.Status.OK, job))
+            }
+
             if ("/" == uri && method == Method.GET) {
                 val body = JSONObject()
                 body.put("service", "pdabridge")
