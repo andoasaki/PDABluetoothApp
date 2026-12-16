@@ -45,3 +45,10 @@
 | `BluetoothCore.kt` | Android Developers「Bluetooth overview」<br>https://developer.android.com/develop/connectivity/bluetooth | アダプタ取得、ペアリング済み一覧、Classic探索 | 2026-12-17 |
 | `BluetoothCore.kt` | Android Developers「BluetoothLeScanner」<br>https://developer.android.com/reference/android/bluetooth/le/BluetoothLeScanner | BLEスキャンの開始・停止、ScanCallback | 2026-12-17 |
 | `BluetoothCore.kt` | Android Developers「BluetoothDevice」<br>https://developer.android.com/reference/android/bluetooth/BluetoothDevice | `createBond`、`ACTION_FOUND`、`ACTION_BOND_STATE_CHANGED` | 2026-12-17 |
+
+## BLE inspect
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `BleInspector.kt` | Android Developers「BluetoothGatt」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt | 一時接続、サービス探索、`getServices`、切断・close | 2026-12-17 |
+| `BleInspector.kt` | Android Developers「BluetoothGattCharacteristic」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGattCharacteristic | プロパティ定数（READ / WRITE / NOTIFY / INDICATE等）の判別 | 2026-12-17 |

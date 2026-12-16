@@ -413,6 +413,15 @@ class BluetoothCore(context: Context) {
     }
 
     /**
+     * BLE機器のGATTプロファイル（サービス/キャラクタリスティクス一覧）を取得します。
+     * 結果は保存せず、そのままWeb側へ返却します。
+     */
+    @Throws(BtException::class)
+    fun inspectBleProfile(address: String): JSONObject {
+        return BleInspector.inspect(context, adapter, normalizeAddress(address))
+    }
+
+    /**
      * エントリのtransport設定に従ってTransport実装を生成します。
      */
     @Throws(BtException::class)
