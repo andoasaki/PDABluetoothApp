@@ -51,3 +51,11 @@
 | `BluetoothCore.kt` | Android Developers「Bluetooth overview」<br>https://developer.android.com/develop/connectivity/bluetooth | アダプタ取得、ペアリング済み一覧、Classic探索 | 2026-12-17 |
 | `BluetoothCore.kt` | Android Developers「BluetoothLeScanner」<br>https://developer.android.com/reference/android/bluetooth/le/BluetoothLeScanner | BLEスキャンの開始・停止 | 2026-12-17 |
 | `BluetoothCore.kt` | Android Developers「BluetoothDevice」<br>https://developer.android.com/reference/android/bluetooth/BluetoothDevice | ボンディング開始、状態変化、機器情報取得 | 2026-12-17 |
+
+## 権限判定の共通化
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `BluetoothPermissions.kt` | Android Developers「Bluetooth permissions」<br>https://developer.android.com/develop/connectivity/bluetooth/bt-permissions | Androidバージョン別の `BLUETOOTH_SCAN` / `BLUETOOTH_CONNECT` / 位置情報権限の判定条件 | 2026-12-17 |
+| `BluetoothPermissions.kt` | Android Developers「Request runtime permissions」<br>https://developer.android.com/training/permissions/requesting | `Context.checkSelfPermission` と `PackageManager.PERMISSION_GRANTED` による判定 | 2026-12-17 |
+| `BluetoothPermissions.kt` | Android Developers「Notification runtime permission」<br>https://developer.android.com/develop/ui/views/notifications/notification-permission | Android 13以降の `POST_NOTIFICATIONS` 判定 | 2026-12-17 |

@@ -1,6 +1,5 @@
 package com.pdabluetoothapp.bridge
 
-import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -9,8 +8,6 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
@@ -25,10 +22,7 @@ object BleInspector {
     @Throws(BtException::class)
     fun inspect(context: Context, adapter: BluetoothAdapter?, address: String): JSONObject {
         val appContext = context.applicationContext
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!BluetoothPermissions.hasConnect(appContext)) {
             throw BtException("permission", "BLUETOOTH_CONNECT permission is not granted")
         }
 

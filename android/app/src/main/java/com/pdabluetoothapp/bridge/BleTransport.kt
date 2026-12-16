@@ -1,6 +1,5 @@
 package com.pdabluetoothapp.bridge
 
-import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -10,8 +9,6 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
@@ -165,10 +162,7 @@ class BleTransport(
 
     @Throws(BtException::class)
     override fun connect() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!BluetoothPermissions.hasConnect(appContext)) {
             throw BtException("permission", "BLUETOOTH_CONNECT permission is not granted")
         }
 
@@ -319,10 +313,7 @@ class BleTransport(
     }
 
     private fun enableNotificationsIfNeeded(currentGatt: BluetoothGatt) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!BluetoothPermissions.hasConnect(appContext)) {
             BridgeLog.add("BLE enable notifications skipped: permission denied")
             return
         }
@@ -359,10 +350,7 @@ class BleTransport(
 
     @Throws(BtException::class)
     override fun write(data: ByteArray) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!BluetoothPermissions.hasConnect(appContext)) {
             throw BtException("permission", "BLUETOOTH_CONNECT permission is not granted")
         }
         val currentGatt = gatt

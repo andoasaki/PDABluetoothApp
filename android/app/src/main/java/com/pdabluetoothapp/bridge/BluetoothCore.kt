@@ -1,6 +1,5 @@
 package com.pdabluetoothapp.bridge
 
-import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -11,8 +10,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONArray
@@ -75,10 +72,7 @@ class BluetoothCore(context: Context) {
      */
     fun getBondedDevicesJson(): JSONArray {
         val result = JSONArray()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!BluetoothPermissions.hasConnect(appContext)) {
             return result
         }
         val currentAdapter = adapter ?: return result
@@ -103,16 +97,8 @@ class BluetoothCore(context: Context) {
      */
     @Throws(BtException::class)
     fun scanDevices(timeoutMs: Long): JSONArray {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                throw BtException("permission", "BLUETOOTH_SCAN permission is not granted")
-            }
-        } else if (appContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            throw BtException("permission", "ACCESS_FINE_LOCATION permission is not granted")
+        if (!BluetoothPermissions.hasScan(appContext)) {
+            throw BtException("permission", "BLUETOOTH_SCAN or location permission is not granted")
         }
 
         val currentAdapter = adapter ?: throw BtException("scan", "Bluetooth adapter is not available")
@@ -139,10 +125,7 @@ class BluetoothCore(context: Context) {
         currentAdapter: BluetoothAdapter,
         found: MutableMap<String, JSONObject>,
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!BluetoothPermissions.hasConnect(appContext)) {
             return
         }
         val bonded = try {
@@ -173,10 +156,7 @@ class BluetoothCore(context: Context) {
         timeoutMs: Long,
         found: MutableMap<String, JSONObject>,
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!BluetoothPermissions.hasScan(appContext)) {
             return
         }
         val scanner = try {
@@ -261,15 +241,7 @@ class BluetoothCore(context: Context) {
         timeoutMs: Long,
         found: MutableMap<String, JSONObject>,
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                return
-            }
-        } else if (appContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!BluetoothPermissions.hasScan(appContext)) {
             return
         }
 
@@ -350,10 +322,7 @@ class BluetoothCore(context: Context) {
 
     @Throws(BtException::class)
     fun pairDevice(address: String): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!BluetoothPermissions.hasConnect(appContext)) {
             throw BtException("permission", "BLUETOOTH_CONNECT permission is not granted")
         }
         val currentAdapter = adapter

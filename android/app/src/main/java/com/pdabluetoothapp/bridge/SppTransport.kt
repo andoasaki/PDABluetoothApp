@@ -1,11 +1,8 @@
 package com.pdabluetoothapp.bridge
 
-import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothSocket
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
@@ -31,10 +28,7 @@ class SppTransport(
 
     @Throws(BtException::class)
     override fun connect() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!BluetoothPermissions.hasConnect(appContext)) {
             throw BtException("permission", "BLUETOOTH_CONNECT permission is not granted")
         }
         val currentAdapter = adapter ?: throw BtException("connect", "Bluetooth adapter is not available")
