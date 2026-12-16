@@ -20,3 +20,9 @@
 | `AndroidManifest.xml` | Android Developers「Bluetooth permissions」<br>https://developer.android.com/develop/connectivity/bluetooth/bt-permissions | Android 12以降の `BLUETOOTH_SCAN` / `BLUETOOTH_CONNECT`、`neverForLocation`、Android 11以下向け権限 | 2026-12-17 |
 | `AndroidManifest.xml` | Android Developers「Foreground service types」<br>https://developer.android.com/develop/background-work/services/fgs/service-types#connected-device | `connectedDevice` 用の `FOREGROUND_SERVICE_CONNECTED_DEVICE` 権限 | 2026-12-17 |
 | `AndroidManifest.xml` | Android Developers「Notification runtime permission」<br>https://developer.android.com/develop/ui/views/notifications/notification-permission | Android 13以降の `POST_NOTIFICATIONS` 権限 | 2026-12-17 |
+
+## ブリッジ基盤
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `BridgeLog.kt` | Android Developers「org.json.JSONArray」<br>https://developer.android.com/reference/org/json/JSONArray | ログをJSON配列として返す処理 | 2026-12-17 |
