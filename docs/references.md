@@ -95,3 +95,4 @@
 | `POST /devices/pair` | Android Developers「BluetoothDevice.createBond」<br>https://developer.android.com/reference/android/bluetooth/BluetoothDevice#createBond() | ペアリング開始とボンディング状態遷移の待機 | 2026-12-17 |
 | `GET /jobs/{id}` | 現行API仕様（`README.md`） | ジョブ状態（`running` / `done` / `error`）の返却形式 | 2026-12-17 |
 | `POST /devices/connect` | Android Developers「BluetoothDevice.connectGatt」<br>https://developer.android.com/reference/android/bluetooth/BluetoothDevice#connectGatt(android.content.Context,boolean,android.bluetooth.BluetoothGattCallback,int) | BLE接続の維持と切断通知の扱い | 2026-12-17 |
+| `POST /devices/disconnect` | Android Developers「BluetoothGatt.disconnect」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt#disconnect() | 維持中セッションの明示的な切断 | 2026-12-17 |
