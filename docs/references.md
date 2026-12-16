@@ -52,3 +52,11 @@
 | --- | --- | --- | --- |
 | `BleInspector.kt` | Android Developers「BluetoothGatt」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt | 一時接続、サービス探索、`getServices`、切断・close | 2026-12-17 |
 | `BleInspector.kt` | Android Developers「BluetoothGattCharacteristic」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGattCharacteristic | プロパティ定数（READ / WRITE / NOTIFY / INDICATE等）の判別 | 2026-12-17 |
+
+## セッション・ジョブ管理
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `SessionManager.kt` | Java SE「ConcurrentHashMap」<br>https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html | スレッドセーフなセッション保持と条件付き削除 | 2026-12-17 |
+| `JobManager.kt` | Java SE「Executors」<br>https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/Executors.html | 単一スレッドによるジョブの直列実行 | 2026-12-17 |
+| `JobManager.kt` | Android Developers「Base64」<br>https://developer.android.com/reference/android/util/Base64 | 受信データのBase64エンコード（`NO_WRAP`） | 2026-12-17 |
