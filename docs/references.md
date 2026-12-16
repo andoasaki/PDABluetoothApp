@@ -93,3 +93,4 @@
 | `POST /devices/scan` | Android Developers「BluetoothLeScanner.startScan」<br>https://developer.android.com/reference/android/bluetooth/le/BluetoothLeScanner#startScan(java.util.List,android.bluetooth.le.ScanSettings,android.bluetooth.le.ScanCallback) | BLEスキャンとClassic探索の結果を統合したスキャンAPI | 2026-12-17 |
 | `POST /devices/inspect` | Android Developers「BluetoothGatt.discoverServices」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt#discoverServices() | GATTサービス・特性一覧の取得 | 2026-12-17 |
 | `POST /devices/pair` | Android Developers「BluetoothDevice.createBond」<br>https://developer.android.com/reference/android/bluetooth/BluetoothDevice#createBond() | ペアリング開始とボンディング状態遷移の待機 | 2026-12-17 |
+| `GET /jobs/{id}` | 現行API仕様（`README.md`） | ジョブ状態（`running` / `done` / `error`）の返却形式 | 2026-12-17 |

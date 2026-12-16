@@ -95,6 +95,17 @@ class BridgeHttpServer(
                 return withCors(json(Response.Status.OK, body))
             }
 
+            if (method == Method.GET && uri.startsWith("/jobs/")) {
+                val jobId = uri.substring("/jobs/".length).replace("/", "")
+                val job = jobManager.getJobJson(jobId)
+                if (job == null) {
+                    return withCors(
+                        error(Response.Status.NOT_FOUND, "validation", "job not found: $jobId"),
+                    )
+                }
+                return withCors(json(Response.Status.OK, job))
+            }
+
             if (method == Method.GET && uri == "/") {
                 return withCors(json(Response.Status.OK, rootJson()))
             }
