@@ -115,3 +115,12 @@
 | `BridgeModule.kt` | React Native「Native Modules」<br>https://reactnative.dev/docs/native-modules-android | `ReactContextBaseJavaModule`、`@ReactMethod`、`Promise` | 2026-12-17 |
 | `BridgeModule.kt` | React Native「Native Modules: Argument types」<br>https://reactnative.dev/docs/native-modules-android#argument-types | `WritableMap` / `WritableArray` による値返却 | 2026-12-17 |
 | `BridgePackage.kt` / `MainApplication.kt` | React Native「Native Modules: Register the module」<br>https://reactnative.dev/docs/native-modules-android#register-the-module | `ReactPackage` の作成と `PackageList` への登録 | 2026-12-17 |
+
+## React Native 画面・JSラッパー
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `App.js` | React Native「Core Components and APIs」<br>https://reactnative.dev/docs/components-and-apis | `ScrollView` / `View` / `Text` / `Button` / `ActivityIndicator` による画面 | 2026-12-17 |
+| `App.js` | React「Hooks API Reference」<br>https://react.dev/reference/react/hooks | `useState` / `useEffect` / `useCallback` / `useRef` | 2026-12-17 |
+| `src/bridgeApi.js` | React Native「PermissionsAndroid」<br>https://reactnative.dev/docs/permissionsandroid | Android実行時権限のまとめての要求 | 2026-12-17 |
+| `src/bridgeApi.js` | React Native「Native Modules」<br>https://reactnative.dev/docs/native-modules-android | `NativeModules.Bridge` の呼び出し | 2026-12-17 |
