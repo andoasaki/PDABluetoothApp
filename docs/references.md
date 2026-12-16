@@ -117,3 +117,10 @@
 | `App.js` | React「Hooks API Reference」<br>https://react.dev/reference/react/hooks | `useState` / `useEffect` / `useCallback` / `useRef` による状態管理と定期更新 | 2026-12-17 |
 | `src/bridgeApi.js` | React Native「PermissionsAndroid」<br>https://reactnative.dev/docs/permissionsandroid | Android実行時権限（Bluetooth・通知・位置情報）の一括リクエスト | 2026-12-17 |
 | `src/bridgeApi.js` | React Native「Native Modules」<br>https://reactnative.dev/docs/native-modules-android | `NativeModules.Bridge` 経由のメソッド呼び出しとPromise処理 | 2026-12-17 |
+
+## ドキュメント・ブラウザ側ヘルパー
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `docs/browser-client.example.js` | MDN「Fetch API」<br>https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API | ブラウザからlocalhost APIを呼び出すfetch処理とジョブポーリング | 2026-12-17 |
+| `docs/browser-client.example.js` | MDN「CORS」<br>https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS | HTTPSページからlocalhostへのfetch、OPTIONSプリフライト、Private Network Access対応 | 2026-12-17 |
