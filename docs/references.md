@@ -59,3 +59,11 @@
 | `BluetoothPermissions.kt` | Android Developers「Bluetooth permissions」<br>https://developer.android.com/develop/connectivity/bluetooth/bt-permissions | Androidバージョン別の `BLUETOOTH_SCAN` / `BLUETOOTH_CONNECT` / 位置情報権限の判定条件 | 2026-12-17 |
 | `BluetoothPermissions.kt` | Android Developers「Request runtime permissions」<br>https://developer.android.com/training/permissions/requesting | `Context.checkSelfPermission` と `PackageManager.PERMISSION_GRANTED` による判定 | 2026-12-17 |
 | `BluetoothPermissions.kt` | Android Developers「Notification runtime permission」<br>https://developer.android.com/develop/ui/views/notifications/notification-permission | Android 13以降の `POST_NOTIFICATIONS` 判定 | 2026-12-17 |
+
+## セッション・ジョブ管理
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `SessionManager.kt` | Java SE「ConcurrentHashMap」<br>https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html | スレッドセーフなセッション管理 | 2026-12-17 |
+| `JobManager.kt` | Java SE「Executors」<br>https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/Executors.html | 単一スレッドでのジョブ直列実行 | 2026-12-17 |
+| `JobManager.kt` | Android Developers「Base64」<br>https://developer.android.com/reference/android/util/Base64 | バイト列のBase64エンコード（`NO_WRAP`） | 2026-12-17 |
