@@ -60,3 +60,11 @@
 | `SessionManager.kt` | Java SE「ConcurrentHashMap」<br>https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html | スレッドセーフなセッション保持と条件付き削除 | 2026-12-17 |
 | `JobManager.kt` | Java SE「Executors」<br>https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/Executors.html | 単一スレッドによるジョブの直列実行 | 2026-12-17 |
 | `JobManager.kt` | Android Developers「Base64」<br>https://developer.android.com/reference/android/util/Base64 | 受信データのBase64エンコード（`NO_WRAP`） | 2026-12-17 |
+
+## HTTPサーバー
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `BridgeHttpServer.kt` | NanoHTTPD GitHub<br>https://github.com/NanoHttpd/nanohttpd | `NanoHTTPD` の起動・リクエスト処理・レスポンス生成 | 2026-12-17 |
+| `BridgeHttpServer.kt` | MDN「Access-Control-Allow-Private-Network」<br>https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Private-Network | HTTPSページからlocalhostへアクセスする際のCORS/PNAヘッダー | 2026-12-17 |
+| `BridgeHttpServer.kt` | MDN「CORS」<br>https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS | `Access-Control-Allow-*` ヘッダーとOPTIONSプリフライト | 2026-12-17 |

@@ -1,0 +1,252 @@
+package com.pdabluetoothapp.bridge
+
+import android.content.Context
+import fi.iki.elonen.NanoHTTPD
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.nio.charset.StandardCharsets
+
+/**
+ * localhost向けHTTP APIサーバー。
+ *
+ * 前提は「ブラウザ（HTTPS）→ http://127.0.0.1:{port}」へのfetchが通ること。
+ * 通らない場合のフォールバックは実装しませんが、CORSと
+ * Private Network Access（Access-Control-Allow-Private-Network）には
+ * 最初から対応しておきます。
+ *
+ * API一覧:
+ *   GET  /health
+ *   GET  /devices                    (Android側のペアリング済み一覧のみ)
+ *   POST /devices/scan      -> {jobId}   (GET /jobs/{id} で結果待ち)
+ *   POST /devices/inspect   -> {jobId}   (BLEのGATTプロファイルを返却。保存しません)
+ *   POST /devices/pair      -> {jobId}
+ *   POST /devices/connect   -> {jobId}   (接続を維持。セッションはメモリ上のみ)
+ *   POST /devices/disconnect -> {jobId}
+ *   GET  /devices/connected            (維持中セッションとLOST状態を返却)
+ *   POST /print             -> {jobId}   (octet-stream または JSON {dataBase64})
+ *   POST /scale/read        -> {jobId}   (JSON または octet-stream の問い合わせ)
+ *   GET  /jobs/{id}
+ *   POST /shutdown
+ *
+ * ブリッジは機器設定を保存しません。/print と /scale/read では
+ * Web側DBで管理する機器設定（address / transport / BLE用UUID）を
+ * 毎回リクエストに含めてください。
+ */
+class BridgeHttpServer(
+    context: Context,
+    private val port: Int,
+    private val jobManager: JobManager,
+    private val onActivity: Runnable?,
+    private val onShutdownRequest: Runnable?,
+) : NanoHTTPD("127.0.0.1", port) {
+
+    companion object {
+        const val MIME_JSON = "application/json"
+
+        private fun clamp(value: Long, min: Long, max: Long): Long {
+            return maxOf(min, minOf(max, value))
+        }
+
+        private fun parseLong(text: String?, fallback: Long): Long {
+            if (text == null) {
+                return fallback
+            }
+            return try {
+                text.trim().toLong()
+            } catch (e: NumberFormatException) {
+                fallback
+            }
+        }
+    }
+
+    private val context: Context = context.applicationContext
+
+    override fun serve(session: IHTTPSession): Response {
+        return try {
+            onActivity?.run()
+            val uri = session.uri ?: "/"
+            val method = session.method
+            BridgeLog.add("$method $uri")
+
+            if (method == Method.OPTIONS) {
+                return withCors(newFixedLengthResponse(Response.Status.NO_CONTENT, MIME_JSON, ""))
+            }
+
+            if ("/" == uri && method == Method.GET) {
+                val body = JSONObject()
+                body.put("service", "pdabridge")
+                body.put("port", port)
+                body.put(
+                    "endpoints",
+                    JSONArray(
+                        arrayOf(
+                            "GET /health",
+                            "GET /devices",
+                            "GET /devices/connected",
+                            "POST /devices/scan",
+                            "POST /devices/inspect",
+                            "POST /devices/pair",
+                            "POST /devices/connect",
+                            "POST /devices/disconnect",
+                            "POST /print",
+                            "POST /scale/read",
+                            "GET /jobs/{id}",
+                            "POST /shutdown",
+                        ),
+                    ),
+                )
+                return withCors(json(Response.Status.OK, body))
+            }
+
+            withCors(
+                error(
+                    Response.Status.NOT_FOUND,
+                    "validation",
+                    "unknown endpoint: $method $uri",
+                ),
+            )
+        } catch (e: BtException) {
+            withCors(error(statusForStage(e.stage), e.stage, e.message ?: ""))
+        } catch (e: JSONException) {
+            withCors(
+                error(
+                    Response.Status.BAD_REQUEST,
+                    "validation",
+                    "invalid JSON: ${e.message}",
+                ),
+            )
+        } catch (e: Exception) {
+            BridgeLog.add("http error: $e")
+            withCors(
+                error(
+                    Response.Status.INTERNAL_ERROR,
+                    "internal",
+                    e.message ?: e.toString(),
+                ),
+            )
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    @Throws(IOException::class, JSONException::class)
+    private fun readJsonBody(session: IHTTPSession): JSONObject {
+        val body = readBody(session)
+        if (body.isEmpty()) {
+            return JSONObject()
+        }
+        val text = String(body, StandardCharsets.UTF_8).trim()
+        if (text.isEmpty()) {
+            return JSONObject()
+        }
+        return JSONObject(text)
+    }
+
+    @Throws(IOException::class)
+    private fun readBody(session: IHTTPSession): ByteArray {
+        val input: InputStream = session.inputStream ?: return ByteArray(0)
+        val lengthHeader = header(session, "content-length")
+        if (lengthHeader != null) {
+            val length = try {
+                lengthHeader.trim().toInt()
+            } catch (e: NumberFormatException) {
+                -1
+            }
+            if (length >= 0) {
+                val data = ByteArray(length)
+                var offset = 0
+                while (offset < length) {
+                    val read = input.read(data, offset, length - offset)
+                    if (read < 0) {
+                        break
+                    }
+                    offset += read
+                }
+                if (offset == length) {
+                    return data
+                }
+                return data.copyOf(offset)
+            }
+        }
+        val out = ByteArrayOutputStream()
+        val chunk = ByteArray(4096)
+        var read = input.read(chunk)
+        while (read >= 0) {
+            if (read > 0) {
+                out.write(chunk, 0, read)
+            }
+            read = input.read(chunk)
+        }
+        return out.toByteArray()
+    }
+
+    private fun queryParam(session: IHTTPSession, name: String): String? {
+        val params = session.parameters ?: return null
+        val values = params[name]
+        return if (!values.isNullOrEmpty()) values[0] else null
+    }
+
+    private fun header(session: IHTTPSession, name: String): String? {
+        val headers = session.headers ?: return null
+        val direct = headers[name]
+        if (direct != null) {
+            return direct
+        }
+        for ((key, value) in headers) {
+            if (key.equals(name, ignoreCase = true)) {
+                return value
+            }
+        }
+        return null
+    }
+
+    private fun json(status: Response.Status, body: JSONObject?): Response {
+        val text = body?.toString() ?: "{}"
+        return newFixedLengthResponse(status, MIME_JSON, text)
+    }
+
+    private fun error(status: Response.Status, stage: String, message: String): Response {
+        val body = JSONObject()
+        try {
+            body.put("ok", false)
+            val error = JSONObject()
+            error.put("stage", stage)
+            error.put("message", message)
+            body.put("error", error)
+        } catch (ignored: JSONException) {
+            // 無視します
+        }
+        return json(status, body)
+    }
+
+    private fun withCors(response: Response): Response {
+        response.addHeader("Access-Control-Allow-Origin", "*")
+        response.addHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        response.addHeader(
+            "Access-Control-Allow-Headers",
+            "Content-Type, Authorization, X-Requested-With",
+        )
+        response.addHeader("Access-Control-Max-Age", "86400")
+        // HTTPSの公開ページからlocalhostへfetchする際のPrivate Network Access対策
+        response.addHeader("Access-Control-Allow-Private-Network", "true")
+        return response
+    }
+
+    private fun statusForStage(stage: String): Response.Status {
+        if ("permission" == stage) {
+            return Response.Status.FORBIDDEN
+        }
+        if ("disconnected" == stage) {
+            return Response.Status.CONFLICT
+        }
+        if ("validation" == stage) {
+            return Response.Status.BAD_REQUEST
+        }
+        // connect / send / receive / scan / discover / pair は処理失敗として500で返します
+        return Response.Status.INTERNAL_ERROR
+    }
+}
