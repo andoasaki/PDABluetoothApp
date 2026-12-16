@@ -1,6 +1,7 @@
 package com.pdabluetoothapp.bridge
 
 import android.content.Context
+import android.util.Base64
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
 import org.json.JSONException
@@ -53,6 +54,10 @@ class BridgeHttpServer(
 
             if (method == Method.GET && uri == "/health") {
                 return withCors(json(Response.Status.OK, healthJson()))
+            }
+
+            if (method == Method.POST && uri == "/print") {
+                return handlePrint(session)
             }
 
             if (method == Method.POST && uri == "/devices/disconnect") {
@@ -167,6 +172,72 @@ class BridgeHttpServer(
                 ),
             )
         }
+    }
+
+    private fun handlePrint(session: IHTTPSession): Response {
+        val contentType = header(session, "content-type")
+        val payload: ByteArray
+        val address: String?
+        val transport: String?
+        val serviceUuid: String?
+        val writeUuid: String?
+        val notifyUuid: String?
+
+        if (contentType?.contains("application/octet-stream") == true) {
+            payload = readBody(session)
+            address = queryParam(session, "address")
+            transport = queryParam(session, "transport")
+            serviceUuid = queryParam(session, "serviceUuid")
+            writeUuid = queryParam(session, "writeUuid")
+            notifyUuid = queryParam(session, "notifyUuid")
+        } else {
+            val input = readJsonBody(session)
+            var encoded = jsonStringOrNull(input, "dataBase64")
+            if (encoded.isNullOrEmpty()) {
+                encoded = jsonStringOrNull(input, "data")
+            }
+            if (encoded.isNullOrEmpty()) {
+                return withCors(
+                    error(
+                        Response.Status.BAD_REQUEST,
+                        "validation",
+                        "dataBase64 is required for JSON print requests",
+                    ),
+                )
+            }
+            payload = try {
+                Base64.decode(encoded, Base64.DEFAULT)
+            } catch (e: IllegalArgumentException) {
+                return withCors(
+                    error(
+                        Response.Status.BAD_REQUEST,
+                        "validation",
+                        "dataBase64 is not valid Base64: ${e.message}",
+                    ),
+                )
+            }
+            address = jsonStringOrNull(input, "address")
+            transport = jsonStringOrNull(input, "transport")
+            serviceUuid = jsonStringOrNull(input, "serviceUuid")
+            writeUuid = jsonStringOrNull(input, "writeUuid")
+            notifyUuid = jsonStringOrNull(input, "notifyUuid")
+        }
+
+        if (payload.isEmpty()) {
+            return withCors(
+                error(Response.Status.BAD_REQUEST, "validation", "print payload is empty"),
+            )
+        }
+
+        val descriptor = jobManager.getCore().validateDescriptor(
+            address,
+            transport,
+            serviceUuid,
+            writeUuid,
+            notifyUuid,
+        )
+        val jobId = jobManager.submitPrint(descriptor, payload)
+        return withCors(json(Response.Status.ACCEPTED, jobManager.getJobJson(jobId)))
     }
 
     private fun healthJson(): JSONObject {
