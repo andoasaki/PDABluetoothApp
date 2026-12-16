@@ -89,3 +89,4 @@
 | `GET /jobs/{id}` | 既存アプリの仕様（`README.md`） | ジョブ結果（`running` / `done` / `error`）のポーリング形式 | 2026-12-17 |
 | `POST /devices/connect` | Android Developers「BluetoothDevice.connectGatt」<br>https://developer.android.com/reference/android/bluetooth/BluetoothDevice#connectGatt(android.content.Context,boolean,android.bluetooth.BluetoothGattCallback,int) | BLE接続の維持と切断通知の扱い | 2026-12-17 |
 | `POST /devices/disconnect` | Android Developers「BluetoothGatt.disconnect」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt#disconnect() | 維持セッションの明示的な切断処理 | 2026-12-17 |
+| `GET /devices/connected` | 既存アプリの仕様（`README.md`） | 維持中セッション一覧と予期しない切断（`state: "lost"`）の状態表現 | 2026-12-17 |
