@@ -76,3 +76,9 @@
 | `BridgeService.kt` | Android Developers「Foreground services」<br>https://developer.android.com/develop/background-work/services/fgs | `startForegroundService`、Foreground Serviceのライフサイクル、Android 14での `startForeground` の型指定 | 2026-12-17 |
 | `BridgeService.kt` | Android Developers「Create and manage notification channels」<br>https://developer.android.com/develop/ui/views/notifications/channels | 通知チャンネルの作成と常駐通知の表示 | 2026-12-17 |
 | `BridgeService.kt` | Android Developers「Service」<br>https://developer.android.com/reference/android/app/Service | `onCreate` / `onStartCommand` / `onDestroy` / `START_NOT_STICKY` | 2026-12-17 |
+
+## HTTP API
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `GET /health` | 既存アプリの仕様（`README.md`） | サービス状態・Bluetooth状態・権限・混雑状況を返すレスポンス項目 | 2026-12-17 |
