@@ -60,6 +60,10 @@ class BridgeHttpServer(
                 return handlePrint(session)
             }
 
+            if (method == Method.POST && uri == "/scale/read") {
+                return handleRead(session)
+            }
+
             if (method == Method.POST && uri == "/devices/disconnect") {
                 val input = readJsonBody(session)
                 val address = jsonStringOrNull(input, "address")
@@ -172,6 +176,66 @@ class BridgeHttpServer(
                 ),
             )
         }
+    }
+
+    private fun handleRead(session: IHTTPSession): Response {
+        val contentType = header(session, "content-type")
+        var query: ByteArray? = null
+        val address: String?
+        val transport: String?
+        val serviceUuid: String?
+        val writeUuid: String?
+        val notifyUuid: String?
+        var timeoutMs = 10000L
+        var idleMs = 800L
+
+        if (contentType?.contains("application/octet-stream") == true) {
+            val body = readBody(session)
+            query = body.takeIf { it.isNotEmpty() }
+            address = queryParam(session, "address")
+            transport = queryParam(session, "transport")
+            serviceUuid = queryParam(session, "serviceUuid")
+            writeUuid = queryParam(session, "writeUuid")
+            notifyUuid = queryParam(session, "notifyUuid")
+            timeoutMs = parseLongOr(queryParam(session, "timeoutMs"), timeoutMs)
+            idleMs = parseLongOr(queryParam(session, "idleMs"), idleMs)
+        } else {
+            val input = readJsonBody(session)
+            val encoded = jsonStringOrNull(input, "queryBase64")
+            if (!encoded.isNullOrEmpty()) {
+                query = try {
+                    Base64.decode(encoded, Base64.DEFAULT)
+                } catch (e: IllegalArgumentException) {
+                    return withCors(
+                        error(
+                            Response.Status.BAD_REQUEST,
+                            "validation",
+                            "queryBase64 is not valid Base64: ${e.message}",
+                        ),
+                    )
+                }
+            }
+            address = jsonStringOrNull(input, "address")
+            transport = jsonStringOrNull(input, "transport")
+            serviceUuid = jsonStringOrNull(input, "serviceUuid")
+            writeUuid = jsonStringOrNull(input, "writeUuid")
+            notifyUuid = jsonStringOrNull(input, "notifyUuid")
+            timeoutMs = input.optLong("timeoutMs", timeoutMs)
+            idleMs = input.optLong("idleMs", idleMs)
+        }
+
+        timeoutMs = clamp(timeoutMs, 500L, 60000L)
+        idleMs = clamp(idleMs, 50L, 10000L)
+
+        val descriptor = jobManager.getCore().validateDescriptor(
+            address,
+            transport,
+            serviceUuid,
+            writeUuid,
+            notifyUuid,
+        )
+        val jobId = jobManager.submitRead(descriptor, query, timeoutMs, idleMs)
+        return withCors(json(Response.Status.ACCEPTED, jobManager.getJobJson(jobId)))
     }
 
     private fun handlePrint(session: IHTTPSession): Response {
