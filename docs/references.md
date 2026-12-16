@@ -75,3 +75,11 @@
 | `BridgeHttpServer.kt` | NanoHTTPD GitHub<br>https://github.com/NanoHttpd/nanohttpd | `NanoHTTPD` の起動・リクエスト処理・レスポンス生成 | 2026-12-17 |
 | `BridgeHttpServer.kt` | MDN「Access-Control-Allow-Private-Network」<br>https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Private-Network | HTTPSページからlocalhostへアクセスするためのPrivate Network Accessヘッダー | 2026-12-17 |
 | `BridgeHttpServer.kt` | MDN「CORS」<br>https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS | CORSヘッダーとOPTIONSプリフライト対応 | 2026-12-17 |
+
+## Foreground Service
+
+| 対象 | 参考資料 | 参照した内容 | 参照日 |
+| --- | --- | --- | --- |
+| `BridgeService.kt` | Android Developers「Foreground services」<br>https://developer.android.com/develop/background-work/services/fgs | `startForegroundService`、Foreground Serviceのライフサイクル、Android 14の型指定 | 2026-12-17 |
+| `BridgeService.kt` | Android Developers「Create and manage notification channels」<br>https://developer.android.com/develop/ui/views/notifications/channels | 通知チャンネル作成と常駐通知 | 2026-12-17 |
+| `BridgeService.kt` | Android Developers「Service」<br>https://developer.android.com/reference/android/app/Service | Serviceのライフサイクルと `START_NOT_STICKY` | 2026-12-17 |
