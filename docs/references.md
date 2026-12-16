@@ -90,3 +90,4 @@
 | `POST /devices/connect` | Android Developers「BluetoothDevice.connectGatt」<br>https://developer.android.com/reference/android/bluetooth/BluetoothDevice#connectGatt(android.content.Context,boolean,android.bluetooth.BluetoothGattCallback,int) | BLE接続の維持と切断通知の扱い | 2026-12-17 |
 | `POST /devices/disconnect` | Android Developers「BluetoothGatt.disconnect」<br>https://developer.android.com/reference/android/bluetooth/BluetoothGatt#disconnect() | 維持セッションの明示的な切断処理 | 2026-12-17 |
 | `GET /devices/connected` | 既存アプリの仕様（`README.md`） | 維持中セッション一覧と予期しない切断（`state: "lost"`）の状態表現 | 2026-12-17 |
+| `POST /print` | Android Developers「Base64」<br>https://developer.android.com/reference/android/util/Base64 | octet-streamの生データ受信とJSON `dataBase64` のデコード | 2026-12-17 |
