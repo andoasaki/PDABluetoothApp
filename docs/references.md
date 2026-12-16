@@ -124,3 +124,8 @@
 | --- | --- | --- | --- |
 | `docs/browser-client.example.js` | MDN「Fetch API」<br>https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API | ブラウザからlocalhost APIを呼び出すfetch処理とジョブポーリング | 2026-12-17 |
 | `docs/browser-client.example.js` | MDN「CORS」<br>https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS | HTTPSページからlocalhostへのfetch、OPTIONSプリフライト、Private Network Access対応 | 2026-12-17 |
+
+## 移植元
+
+- 既存実装（`main` ブランチの `2babbb8`「接続切断対応」）の仕様・挙動を初期仕様として、AndroidネイティブをKotlinへ移植しました。
+- HTTP APIの形式・エラー段階・タイムアウト値・セッション状態などは既存実装を基準にしています。
