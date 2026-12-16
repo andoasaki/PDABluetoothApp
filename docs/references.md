@@ -90,3 +90,4 @@
 | --- | --- | --- | --- |
 | `GET /health` | 現行API仕様（`README.md`） | サービス・Bluetooth・権限・混雑状態の返却項目 | 2026-12-17 |
 | `GET /devices`（`/devices/paired`） | Android Developers「BluetoothAdapter.getBondedDevices」<br>https://developer.android.com/reference/android/bluetooth/BluetoothAdapter#getBondedDevices() | OSのペアリング済み機器一覧の取得 | 2026-12-17 |
+| `POST /devices/scan` | Android Developers「BluetoothLeScanner.startScan」<br>https://developer.android.com/reference/android/bluetooth/le/BluetoothLeScanner#startScan(java.util.List,android.bluetooth.le.ScanSettings,android.bluetooth.le.ScanCallback) | BLEスキャンとClassic探索の結果を統合したスキャンAPI | 2026-12-17 |
